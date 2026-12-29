@@ -122,11 +122,4 @@ See [backend/.env.example](backend/.env.example) and [chainguard/.env.example](c
 - [Deployment Guide](docs/DEPLOYMENT.md)
 - [API Reference](docs/API.md)
 
-## Team
-
-| Name | Role |
-| :-- | :-- |
-| Andrew Fernando | Full-Stack Developer |
-| Divyadarshini Kumar | UI/UX Designer |
-| Anirudh Iyer | Backend and Security |
-| Mayur Ganiga | AI / ML Engineer |
+Andrew Fernando --- Full-Stack Developer
