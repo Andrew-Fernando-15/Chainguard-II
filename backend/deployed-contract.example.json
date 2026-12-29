@@ -1,0 +1,6 @@
+{
+  "address": "0x0000000000000000000000000000000000000000",
+  "abi": [],
+  "network": "ganache",
+  "deployedAt": "REPLACE_BY_RUNNING_BLOCKCHAIN_DEPLOY"
+}

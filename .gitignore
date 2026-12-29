@@ -1,0 +1,27 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+artifacts/
+cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Sensitive credential database (keep outside repo on host via CREDENTIAL_FILE_PATH)
+Credential data.txt
+backend/Credential data.txt
+
+# Runtime encrypted evidence uploads, demo PDFs & deployment artifacts
+backend/uploads/
+backend/Demo_Evidence/
+backend/Demo_Evidence_Files/
+deployed-contract.json
+backend/deployed-contract.json
+blockchain/deployed-contract.json
+
+# Logs & OS files
+*.log
+.DS_Store

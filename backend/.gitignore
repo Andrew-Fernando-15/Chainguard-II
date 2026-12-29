@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+Credential data.txt
+uploads/
+Demo_Evidence/
+Demo_Evidence_Files/
+deployed-contract.json
