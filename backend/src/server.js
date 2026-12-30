@@ -37,8 +37,9 @@ export async function start() {
     });
     console.log('✅ Connected to MongoDB');
 
-    const server = app.listen(PORT, () => {
-      console.log(`✅ ChainGuard backend running on port ${PORT}`);
+    const HOST = '0.0.0.0';
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`✅ ChainGuard backend running on http://${HOST}:${PORT}`);
     });
 
     const shutdown = async (signal) => {
