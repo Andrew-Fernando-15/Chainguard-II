@@ -3,8 +3,13 @@ import { createUnauthorizedCoordinator } from '../utils/authSession.js';
 
 // Real backend connection fully integrated.
 // Authentication, Blockchain, and AI Anomaly endpoints are live.
+const DEFAULT_API_URL =
+  import.meta.env?.MODE === 'production'
+    ? 'https://chainguard-ii.onrender.com/api'
+    : 'http://localhost:5000/api';
+
 const client = axios.create({
-  baseURL: import.meta.env?.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env?.VITE_API_URL || DEFAULT_API_URL,
   timeout: 60000, // Accommodates Render Free cold-start wakeup (~30-50s)
 });
 
