@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-30T10:33:51.141Z",
+  "fileCount": 4,
+  "files": [
+    {
+      "fileName": "chain-metadata.json",
+      "sizeBytes": 2144,
+      "sha256": "154CD48951322467C6F3DC6DB113D333246059F0BC15230E98F54FC273AD69A0"
+    },
+    {
+      "fileName": "historical-evidence-snapshot.json",
+      "sizeBytes": 19824,
+      "sha256": "E0AE037DE2742D025EF3282CEEC6A5EBC544833FD05476AEFA367C193987C19E"
+    },
+    {
+      "fileName": "transaction-receipts.json",
+      "sizeBytes": 21568,
+      "sha256": "AA1C1BC60E407BD06F5F7EA81CA7C14EFEDE6D783EC82F25C2993F10FEE402CA"
+    },
+    {
+      "fileName": "reconciliation-report.json",
+      "sizeBytes": 20622,
+      "sha256": "A87F28ABFB0FE6C6F7433E669540E50795448E067CB7E479B3ED6BE83E82F99B"
+    }
+  ]
+}

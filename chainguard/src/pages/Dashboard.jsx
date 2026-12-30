@@ -49,7 +49,7 @@ function timeAgo(dateStr) {
 }
 
 export default function Dashboard() {
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const navigate = useNavigate();
@@ -158,12 +158,8 @@ export default function Dashboard() {
           setAnomalies(anomalyList || []);
         }
       } catch (err) {
-        if (!cancelled) {
-          if (err.response?.status === 401) {
-            logout();
-          } else {
-            setError(err.response?.data?.error || 'Failed to load data from the server.');
-          }
+        if (!cancelled && err.response?.status !== 401) {
+          setError(err.response?.data?.error || 'Failed to load data from the server.');
         }
       } finally {
         if (!cancelled) setLoading(false);

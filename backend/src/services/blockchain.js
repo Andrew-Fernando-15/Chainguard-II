@@ -2,49 +2,114 @@ import { ethers } from 'ethers';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  isHistoricalEvidenceId,
+  isReservedHistoricalId,
+  verifyHistoricalEvidence,
+  getHistoricalEvidenceInfo,
+  getHistoricalCustodyLog,
+  getHistoricalContractAddress,
+  HISTORICAL_CONTRACT_ADDRESS,
+} from './historicalChain.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const deploymentPath = process.env.DEPLOYED_CONTRACT_PATH
-  ? path.resolve(process.env.DEPLOYED_CONTRACT_PATH)
-  : path.join(__dirname, '..', '..', 'deployed-contract.json');
+const fallbackContractPath = path.join(__dirname, '..', 'data', 'evidence-contract.json');
+const rootContractPath = path.join(__dirname, '..', '..', 'deployed-contract.json');
 
 let contractAbi = null;
 let contractAddress = null;
 let provider = null;
-let contract = null;
+let readContract = null;
+let writeContract = null;
 
-/**
- * Connects to the deployed EvidenceContract on Ganache.
- * Returns null (and logs a warning) if the contract hasn't been deployed yet —
- * this lets the rest of the app keep working even before Step 4 is wired up.
- */
-export async function getContract() {
-  if (!fs.existsSync(deploymentPath)) {
-    console.warn(
-      '⚠️  deployed-contract.json not found — blockchain features are disabled.\n' +
-      '   Run "npm run deploy" in the blockchain/ folder, then copy the file here.'
-    );
+function resolveContractPath() {
+  if (process.env.DEPLOYED_CONTRACT_PATH) {
+    const configured = path.resolve(process.env.DEPLOYED_CONTRACT_PATH);
+    if (fs.existsSync(configured)) return configured;
+  }
+  if (fs.existsSync(rootContractPath)) return rootContractPath;
+  if (fs.existsSync(fallbackContractPath)) return fallbackContractPath;
+  return null;
+}
+
+function getRpcUrl() {
+  if (process.env.BLOCKCHAIN_RPC && process.env.BLOCKCHAIN_RPC.trim()) {
+    return process.env.BLOCKCHAIN_RPC.trim();
+  }
+  if (process.env.NODE_ENV === 'production') {
     return null;
   }
+  return 'http://localhost:8545';
+}
 
-  if (!contractAbi) {
-    ({ address: contractAddress, abi: contractAbi } = JSON.parse(fs.readFileSync(deploymentPath, 'utf8')));
+function loadContractArtifact() {
+  if (contractAbi && contractAddress) {
+    return { address: contractAddress, abi: contractAbi };
   }
+  const deploymentPath = resolveContractPath();
+  if (!deploymentPath) {
+    return null;
+  }
+  ({ address: contractAddress, abi: contractAbi } = JSON.parse(fs.readFileSync(deploymentPath, 'utf8')));
+  return { address: contractAddress, abi: contractAbi };
+}
 
+function getProvider() {
+  const rpcUrl = getRpcUrl();
+  if (!rpcUrl) return null;
   if (!provider) {
-    provider = new ethers.JsonRpcProvider(process.env.BLOCKCHAIN_RPC || 'http://localhost:8545');
+    provider = new ethers.JsonRpcProvider(rpcUrl);
   }
+  return provider;
+}
 
-  // Ganache's accounts come pre-unlocked, so we can just ask the node to sign
-  // for account #0 — no private key needs to be stored anywhere.
-  const signer = await provider.getSigner(0);
-  contract = new ethers.Contract(contractAddress, contractAbi, signer);
-  return contract;
+/**
+ * Read-only contract instance (never calls provider.getSigner(0)).
+ */
+export async function getReadContract() {
+  const artifact = loadContractArtifact();
+  const rpcProvider = getProvider();
+  if (!artifact || !rpcProvider) {
+    return null;
+  }
+  if (!readContract) {
+    readContract = new ethers.Contract(artifact.address, artifact.abi, rpcProvider);
+  }
+  return readContract;
+}
+
+/**
+ * Write-capable contract instance for live EVM transactions.
+ * Uses BLOCKCHAIN_SIGNER_PRIVATE_KEY when provided, or Ganache unlocked account #0 in dev.
+ */
+export async function getContract() {
+  const artifact = loadContractArtifact();
+  const rpcProvider = getProvider();
+  if (!artifact || !rpcProvider) {
+    return null;
+  }
+  if (!writeContract) {
+    let signer;
+    if (process.env.BLOCKCHAIN_SIGNER_PRIVATE_KEY) {
+      signer = new ethers.Wallet(process.env.BLOCKCHAIN_SIGNER_PRIVATE_KEY, rpcProvider);
+    } else {
+      signer = await rpcProvider.getSigner(0);
+    }
+    writeContract = new ethers.Contract(artifact.address, artifact.abi, signer);
+  }
+  return writeContract;
 }
 
 export async function addEvidenceOnChain(caseId, fileHash) {
   const c = await getContract();
   if (!c) return null;
+
+  const deployedAddress = await c.getAddress();
+  if (deployedAddress.toLowerCase() === HISTORICAL_CONTRACT_ADDRESS.toLowerCase()) {
+    throw new Error(
+      'Live writes cannot target the archived historical Ganache contract address.'
+    );
+  }
 
   const tx = await c.addEvidence(caseId, fileHash);
   const receipt = await tx.wait();
@@ -57,39 +122,48 @@ export async function addEvidenceOnChain(caseId, fileHash) {
         evidenceId = Number(parsed.args.evidenceId || parsed.args[0]);
         break;
       }
-    } catch (e) {
+    } catch {
       // ignore other logs
     }
+  }
+
+  if (evidenceId !== null && isReservedHistoricalId(evidenceId)) {
+    throw new Error(
+      `Live blockchain evidenceId #${evidenceId} collides with reserved historical snapshot IDs (44-55, 64-74).`
+    );
   }
 
   return {
     txHash: receipt.hash,
     blockNumber: receipt.blockNumber,
-    contractAddress: await c.getAddress(),
+    contractAddress: deployedAddress,
     evidenceId,
   };
 }
 
-export async function verifyEvidenceOnChain(evidenceId, currentHash) {
-  const c = await getContract();
+export async function verifyEvidenceOnChain(evidenceId, currentHash, evidenceDoc = null) {
+  if (isHistoricalEvidenceId(evidenceId, evidenceDoc)) {
+    return verifyHistoricalEvidence(evidenceId, currentHash);
+  }
+  const c = await getReadContract();
   if (!c) return null;
   return c.verifyEvidence(evidenceId, currentHash);
 }
 
-export async function getEvidenceInfoOnChain(evidenceId) {
-  const c = await getContract();
+export async function getEvidenceInfoOnChain(evidenceId, evidenceDoc = null) {
+  if (isHistoricalEvidenceId(evidenceId, evidenceDoc)) {
+    return getHistoricalEvidenceInfo(evidenceId);
+  }
+  const c = await getReadContract();
   if (!c) return null;
   return c.getEvidence(evidenceId);
 }
 
-/**
- * Log a custody event (view, download, transferred, case_reopened, etc.)
- * onto the blockchain for an existing evidence record.
- * @param {number} evidenceId - The on-chain evidence ID
- * @param {string} action - Description of the action (e.g. "downloaded", "viewed")
- * @returns {{ txHash, blockNumber }} or null
- */
-export async function logCustodyOnChain(evidenceId, action) {
+export async function logCustodyOnChain(evidenceId, action, evidenceDoc = null) {
+  if (isHistoricalEvidenceId(evidenceId, evidenceDoc)) {
+    // Historical snapshot records are read-only; never emit transactions against historical IDs.
+    return null;
+  }
   const c = await getContract();
   if (!c) return null;
 
@@ -106,13 +180,11 @@ export async function logCustodyOnChain(evidenceId, action) {
   }
 }
 
-/**
- * Fetch the full chain-of-custody log from the blockchain for a given evidence.
- * @param {number} evidenceId - The on-chain evidence ID
- * @returns {Array<{ action, actor, timestamp }>} or null
- */
-export async function getCustodyLogFromChain(evidenceId) {
-  const c = await getContract();
+export async function getCustodyLogFromChain(evidenceId, evidenceDoc = null) {
+  if (isHistoricalEvidenceId(evidenceId, evidenceDoc)) {
+    return getHistoricalCustodyLog(evidenceId);
+  }
+  const c = await getReadContract();
   if (!c) return null;
 
   try {
@@ -128,24 +200,27 @@ export async function getCustodyLogFromChain(evidenceId) {
   }
 }
 
-/**
- * Get the total number of evidence records stored on-chain.
- * @returns {number} or 0
- */
 export async function getEvidenceCountOnChain() {
-  const c = await getContract();
+  const c = await getReadContract();
   if (!c) return 0;
   const count = await c.evidenceCount();
   return Number(count);
 }
 
-/**
- * Get the deployed contract address.
- * @returns {string} or null
- */
-export async function getContractAddress() {
-  const c = await getContract();
-  if (!c) return null;
-  return c.getAddress();
+export async function getContractAddress(evidenceDoc = null) {
+  if (evidenceDoc && isHistoricalEvidenceId(evidenceDoc.blockchainEvidenceId, evidenceDoc)) {
+    return getHistoricalContractAddress();
+  }
+  const c = await getReadContract();
+  if (c) return c.getAddress();
+  const artifact = loadContractArtifact();
+  return artifact ? artifact.address : null;
 }
 
+export function resetBlockchainCacheForTests() {
+  contractAbi = null;
+  contractAddress = null;
+  provider = null;
+  readContract = null;
+  writeContract = null;
+}

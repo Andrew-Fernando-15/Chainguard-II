@@ -1,0 +1,64 @@
+{
+  "exportedAt": "2026-12-30T10:33:51.065Z",
+  "source": {
+    "container": "chainguard-ganache",
+    "dockerVolume": "3rd_ganache-data",
+    "rpcEndpoint": "http://127.0.0.1:8545",
+    "mongoBackupArchive": "mongo_dump/chainguard.archive.gz",
+    "mongoBackupArchiveSha256": "908DE0A621315DF849F81B35B6AAE2792C68B90C98B21DD7E926E69974486ADE"
+  },
+  "network": {
+    "chainId": 1337,
+    "latestBlockNumber": 133,
+    "latestBlockHash": "0x8adc96183144f22e4e8a2cc746110f1bf6d46e66754241dbe388df7e30ab57f8",
+    "latestBlockTimestamp": 1792836861,
+    "latestBlockTimestampIso": "2026-10-24T10:14:21.000Z"
+  },
+  "contract": {
+    "address": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+    "networkLabel": "ganache",
+    "deployedAt": "2026-08-28T09:58:41.904Z",
+    "bytecodeLengthBytes": 5868,
+    "bytecodeKeccak256": "0x0d5249205aea3d274d1167b74cf5e6d9593df48890115db7f1ba07263d4fe751",
+    "bytecodeSha256": "15ad37720d47562ae2de7662ba1ff5855ebe64c3c990248e9dde988d7be98cc7",
+    "onChainEvidenceCount": 74,
+    "readMethodsInspected": [
+      "evidenceCount() -> (uint256)",
+      "evidenceRecords(uint256) -> (string, string, address, uint256, bool)",
+      "getEvidence(uint256) -> (string, string, address, uint256)",
+      "getCustodyLog(uint256) -> (tuple[])",
+      "verifyEvidence(uint256, string) -> (bool)"
+    ]
+  },
+  "exportScope": {
+    "requestedEvidenceIds": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74
+    ],
+    "exportedCount": 23,
+    "missingOrRevertedCount": 0,
+    "note": "Only IDs 44-55 and 64-74 were exported per migration scope; IDs 1-43 and 56-63 were not assumed or exported."
+  },
+  "trustModelNotice": "This export is a read-only JSON data snapshot captured from local Ganache (3rd_ganache-data). JSON files alone do NOT constitute independently verifiable cryptographic proof of historical on-chain state; raw chain integrity rests on the archived 3rd_ganache-data LevelDB volume and cold docker_data.vhdx backup."
+}

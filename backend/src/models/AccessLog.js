@@ -22,4 +22,8 @@ const accessLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+accessLogSchema.index({ suspiciousFlag: 1, createdAt: -1 });
+accessLogSchema.index({ caseId: 1, createdAt: 1 });
+accessLogSchema.index({ userId: 1, action: 1, createdAt: -1 });
+
 export default mongoose.model('AccessLog', accessLogSchema);

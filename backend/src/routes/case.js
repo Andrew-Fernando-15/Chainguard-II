@@ -226,7 +226,7 @@ router.put('/:id/status', checkCaseAllotment, async (req, res) => {
       req
     });
 
-    // Log custody event on blockchain for all evidence in this case
+    // Log custody event on blockchain for all live-chain evidence in this case
     const { logCustodyOnChain } = await import('../services/blockchain.js');
     const caseEvidence = await Evidence.find({ caseId: caseDoc.caseId });
     for (const ev of caseEvidence) {
@@ -235,7 +235,8 @@ router.put('/:id/status', checkCaseAllotment, async (req, res) => {
           ev.blockchainEvidenceId,
           status === 'Closed'
             ? `case_closed by ${user.name} (${user.position})`
-            : `status_changed to ${status} by ${user.name} (${user.position})`
+            : `status_changed to ${status} by ${user.name} (${user.position})`,
+          ev
         ).catch(() => {});
       }
     }
@@ -284,12 +285,12 @@ router.put('/:id/reopen', async (req, res) => {
       req
     });
 
-    // Log custody event on blockchain for all evidence in this case
+    // Log custody event on blockchain for all live-chain evidence in this case
     const { logCustodyOnChain } = await import('../services/blockchain.js');
     const caseEvidence = await Evidence.find({ caseId: caseDoc.caseId });
     for (const ev of caseEvidence) {
       if (ev.blockchainEvidenceId != null) {
-        logCustodyOnChain(ev.blockchainEvidenceId, `case_reopened by ${user.name} (${user.position})`).catch(() => {});
+        logCustodyOnChain(ev.blockchainEvidenceId, `case_reopened by ${user.name} (${user.position})`, ev).catch(() => {});
       }
     }
 
@@ -357,14 +358,15 @@ router.put('/:id/assign', async (req, res) => {
       req
     });
 
-    // Log custody event on blockchain for all evidence in this case
+    // Log custody event on blockchain for all live-chain evidence in this case
     const { logCustodyOnChain } = await import('../services/blockchain.js');
     const caseEvidence = await Evidence.find({ caseId: caseDoc.caseId });
     for (const ev of caseEvidence) {
       if (ev.blockchainEvidenceId != null) {
         logCustodyOnChain(
           ev.blockchainEvidenceId,
-          `case_reassigned to ${allottedTo.join(', ')} by ${user.name} (${user.position})`
+          `case_reassigned to ${allottedTo.join(', ')} by ${user.name} (${user.position})`,
+          ev
         ).catch(() => {});
       }
     }
@@ -391,18 +393,20 @@ router.get('/:id/custody', checkCaseAllotment, async (req, res) => {
     }
 
     const { getCustodyLogFromChain, getEvidenceInfoOnChain } = await import('../services/blockchain.js');
+    const { isHistoricalEvidenceId } = await import('../services/historicalChain.js');
 
     const timeline = [];
     const seenKeys = new Set();
 
-    // 1. Gather all evidence items in this case that have on-chain records
+    // 1. Gather all evidence items in this case that have on-chain or historical snapshot records
     const evidenceItems = await Evidence.find({ caseId: caseDoc.caseId })
       .populate('uploadedBy', 'name position role');
 
     for (const ev of evidenceItems) {
       if (ev.blockchainEvidenceId != null) {
-        // Upload event on blockchain
-        const info = await getEvidenceInfoOnChain(ev.blockchainEvidenceId);
+        const eventSource = isHistoricalEvidenceId(ev.blockchainEvidenceId, ev) ? 'historical_snapshot' : 'blockchain';
+        // Upload event on blockchain / historical snapshot
+        const info = await getEvidenceInfoOnChain(ev.blockchainEvidenceId, ev);
         if (info) {
           const ts = Number(info[3]);
           const key = `uploaded-${ev._id}-${ts}`;
@@ -419,13 +423,13 @@ router.get('/:id/custody', checkCaseAllotment, async (req, res) => {
               blockchainEvidenceId: ev.blockchainEvidenceId,
               details: `Original evidence uploaded: ${ev.fileName} (SHA-256: ${ev.fileHash ? ev.fileHash.slice(0, 16) + '...' : 'Recorded'})`,
               txHash: ev.blockchainTxId,
-              source: 'blockchain'
+              source: eventSource
             });
           }
         }
 
-        // Full custody log on chain
-        const custodyLog = await getCustodyLogFromChain(ev.blockchainEvidenceId);
+        // Full custody log on chain / historical snapshot
+        const custodyLog = await getCustodyLogFromChain(ev.blockchainEvidenceId, ev);
         if (custodyLog) {
           for (const entry of custodyLog) {
             if (entry.action === 'uploaded') continue;
@@ -449,7 +453,7 @@ router.get('/:id/custody', checkCaseAllotment, async (req, res) => {
                 blockchainEvidenceId: ev.blockchainEvidenceId,
                 details: formatActionDetails(entry.action, ev.fileName),
                 txHash: null,
-                source: 'blockchain'
+                source: eventSource
               });
             }
           }

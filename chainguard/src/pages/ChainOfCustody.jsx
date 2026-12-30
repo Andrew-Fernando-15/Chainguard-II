@@ -84,7 +84,7 @@ function getActionMeta(action) {
 }
 
 export default function ChainOfCustody() {
-  const { token, logout } = useAuth();
+  const { token } = useAuth();
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -100,9 +100,7 @@ export default function ChainOfCustody() {
         const data = await listCases(token);
         setCases(data || []);
       } catch (err) {
-        if (err.response?.status === 401) {
-          logout();
-        } else {
+        if (err.response?.status !== 401) {
           setError('Failed to load cases. Are you connected to the backend?');
         }
       } finally {
@@ -129,7 +127,9 @@ export default function ChainOfCustody() {
         }));
       }
     } catch (err) {
-      setTimelineError(err.response?.data?.error || 'Failed to fetch custody timeline from blockchain.');
+      if (err.response?.status !== 401) {
+        setTimelineError(err.response?.data?.error || 'Failed to fetch custody timeline from blockchain.');
+      }
     } finally {
       setTimelineLoading(false);
     }
@@ -147,7 +147,13 @@ export default function ChainOfCustody() {
         `"${event.actorRole || 'Officer'}"`,
         `"${(event.details || '').replace(/"/g, '""')}"`,
         `"${event.evidenceFileName || 'N/A'}"`,
-        `"${event.source === 'blockchain' ? 'Blockchain On-Chain' : 'Audit Trail'}"`,
+        `"${
+          event.source === 'blockchain'
+            ? 'Blockchain On-Chain'
+            : event.source === 'historical_snapshot'
+            ? 'Historical Snapshot'
+            : 'Audit Trail'
+        }"`,
         `"${event.txHash || 'N/A'}"`
       ];
     });
@@ -181,7 +187,7 @@ export default function ChainOfCustody() {
       <div className="mx-auto max-w-5xl px-5 py-12 lg:px-8">
         <p className="font-mono text-xs uppercase tracking-widest text-cyan/70">Overview</p>
         <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Chain of Custody</h1>
-        <p className="mt-1 text-sm text-frost/50 light:text-navy/50">Select a case to view its immutable audit trail recorded on the blockchain.</p>
+        <p className="mt-1 text-sm text-frost/50 light:text-navy/50">Select a case to view its chain-of-custody across live blockchain records, verified historical snapshots, and audit logs.</p>
         
         {cases.length === 0 ? (
           <p className="mt-8 text-frost/40 light:text-navy/40">No cases allotted to your account.</p>
@@ -245,7 +251,7 @@ export default function ChainOfCustody() {
               {selectedCase.name}
             </h1>
             <p className="mt-1 text-sm text-frost/50 light:text-navy/50">
-              Immutable chain-of-custody recorded on Ethereum blockchain & verified audit logs.
+              Chain-of-custody timeline compiled from live blockchain records, verified historical Ganache snapshots, and audit logs.
             </p>
           </div>
           {!timelineLoading && timeline.length > 0 && (
@@ -292,6 +298,12 @@ export default function ChainOfCustody() {
         </div>
       )}
 
+      {!timelineLoading && timeline.length > 0 && timeline.some((e) => e.source === 'historical_snapshot') && (
+        <div className="mt-5 rounded-xl border border-blue/30 bg-blue/10 px-4 py-3 text-xs text-frost/80 light:text-navy/80">
+          Entries badged <span className="font-mono font-semibold text-blue">Historical Snapshot</span> come from the verified 2026-12-30 read-only Ganache snapshot (not an independent live RPC query).
+        </div>
+      )}
+
       {!timelineLoading && timeline.length > 0 && (
         <div className="relative mt-10">
           <div className="absolute left-5 top-3 bottom-3 w-px bg-gradient-to-b from-blue via-cyan to-green opacity-40" />
@@ -323,6 +335,10 @@ export default function ChainOfCustody() {
                         {event.source === 'blockchain' ? (
                           <span className="rounded-full bg-green/10 border border-green/20 px-2 py-0.5 text-[10px] font-mono text-green">
                             On-Chain
+                          </span>
+                        ) : event.source === 'historical_snapshot' ? (
+                          <span className="rounded-full bg-blue/10 border border-blue/20 px-2 py-0.5 text-[10px] font-mono text-blue">
+                            Historical Snapshot
                           </span>
                         ) : (
                           <span className="rounded-full bg-cyan/10 border border-cyan/20 px-2 py-0.5 text-[10px] font-mono text-cyan">

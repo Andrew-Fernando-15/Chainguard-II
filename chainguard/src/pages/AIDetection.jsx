@@ -54,7 +54,9 @@ export default function AIDetection() {
       
       setAnomalies(data || []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to fetch anomalies');
+      if (err.response?.status !== 401) {
+        setError(err.response?.data?.error || 'Failed to fetch anomalies');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);

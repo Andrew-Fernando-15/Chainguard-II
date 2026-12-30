@@ -1,10 +1,34 @@
 import axios from 'axios';
+import { createUnauthorizedCoordinator } from '../utils/authSession.js';
 
 // Real backend connection fully integrated.
 // Authentication, Blockchain, and AI Anomaly endpoints are live.
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env?.VITE_API_URL || 'http://localhost:5000/api',
+  timeout: 60000, // Accommodates Render Free cold-start wakeup (~30-50s)
 });
+
+const unauthorizedCoordinator = createUnauthorizedCoordinator();
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedCoordinator.setHandler(fn);
+}
+
+export function resetAuthSessionHandling() {
+  unauthorizedCoordinator.reset();
+}
+
+client.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    unauthorizedCoordinator.handleError(error, {
+      storage: typeof window !== 'undefined' ? window.localStorage : null,
+      redirectFallback:
+        typeof window !== 'undefined' ? (path) => window.location.assign(path) : null,
+    });
+    return Promise.reject(error);
+  }
+);
 
 // ---- REAL: Authentication ----
 export async function loginUser({ email, password }) {
@@ -133,29 +157,69 @@ export async function listCaseEvidence(id, token) {
   return res.data;
 }
 
+export async function extractApiErrorMessage(err, fallbackMessage = 'Request failed') {
+  const data = err?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+          err.response.data = parsed;
+          return parsed.error;
+        }
+      }
+    } catch {
+      // Non-JSON Blob error payload; fall through to fallback
+    }
+  }
+  if (data && typeof data === 'object' && typeof data.error === 'string' && data.error.trim()) {
+    return data.error;
+  }
+  if (typeof err?.message === 'string' && err.message.trim() && !err.response) {
+    return err.message;
+  }
+  return fallbackMessage;
+}
+
 export async function downloadEvidence(id, token) {
-  const res = await client.get(`/evidence/download/${id}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    responseType: 'blob',
-  });
-  
-  const url = window.URL.createObjectURL(new Blob([res.data]));
+  let res;
+  try {
+    res = await client.get(`/evidence/download/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: 'blob',
+    });
+  } catch (err) {
+    await extractApiErrorMessage(err, 'Download failed');
+    throw err;
+  }
+
+  const mimeType = res.headers['content-type'] || 'application/octet-stream';
+  const url = window.URL.createObjectURL(new Blob([res.data], { type: mimeType }));
   const link = document.createElement('a');
   link.href = url;
-  
+
   const disposition = res.headers['content-disposition'];
   let filename = 'download';
   if (disposition && disposition.indexOf('attachment') !== -1) {
-    const matches = /filename="([^"]+)"/.exec(disposition);
-    if (matches != null && matches[1]) {
-      filename = matches[1];
+    const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    const asciiMatch = /filename="([^"]+)"/i.exec(disposition);
+    if (utf8Match?.[1]) {
+      try {
+        filename = decodeURIComponent(utf8Match[1].trim());
+      } catch {
+        filename = asciiMatch?.[1] || 'download';
+      }
+    } else if (asciiMatch?.[1]) {
+      filename = asciiMatch[1];
     }
   }
-  
+
   link.setAttribute('download', filename);
   document.body.appendChild(link);
   link.click();
   link.parentNode.removeChild(link);
+  setTimeout(() => window.URL.revokeObjectURL(url), 60000);
 }
 
 export async function verifyEvidence(evidenceDbId, currentHash, token) {
@@ -166,13 +230,20 @@ export async function verifyEvidence(evidenceDbId, currentHash, token) {
 }
 
 export async function viewEvidence(evidenceDbId, token) {
-  const res = await client.get(`/evidence/view/${evidenceDbId}`, {
-    responseType: 'blob',
-    headers: { Authorization: `Bearer ${token}` }
-  });
+  let res;
+  try {
+    res = await client.get(`/evidence/view/${evidenceDbId}`, {
+      responseType: 'blob',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  } catch (err) {
+    await extractApiErrorMessage(err, 'View failed');
+    throw err;
+  }
   
-  // Open in new tab
-  const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
+  // Open in new tab preserving server Content-Type for inline PDF/image rendering
+  const mimeType = res.headers['content-type'] || 'application/octet-stream';
+  const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: mimeType }));
   window.open(blobUrl, '_blank');
   
   // Cleanup after a minute

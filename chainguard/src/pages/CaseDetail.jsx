@@ -7,7 +7,8 @@ import {
 } from 'react-icons/fi';
 import {
   getCase, listCaseEvidence, downloadEvidence, viewEvidence,
-  updateCaseStatus, reopenCase, getUsers, assignCase, createCaseFolder
+  updateCaseStatus, reopenCase, getUsers, assignCase, createCaseFolder,
+  extractApiErrorMessage,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -102,7 +103,9 @@ export default function CaseDetail() {
           setSelectedUsers(cData.allottedTo || []);
         }
       } catch (err) {
-        if (!cancelled) setError(err.response?.data?.error || 'Failed to load case data.');
+        if (!cancelled && err.response?.status !== 401) {
+          setError(err.response?.data?.error || 'Failed to load case data.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -116,8 +119,10 @@ export default function CaseDetail() {
     try {
       await downloadEvidence(row._id, token);
     } catch (err) {
+      if (err?.response?.status === 401) return;
       console.error('Download failed', err);
-      alert(err.response?.data?.error || 'Download failed. You might not have permission.');
+      const message = await extractApiErrorMessage(err, 'Download failed. You might not have permission.');
+      alert(message);
     }
   };
 
@@ -126,8 +131,10 @@ export default function CaseDetail() {
     try {
       await viewEvidence(row._id, token);
     } catch (err) {
+      if (err?.response?.status === 401) return;
       console.error('View failed', err);
-      alert(err.response?.data?.error || 'View failed.');
+      const message = await extractApiErrorMessage(err, 'View failed.');
+      alert(message);
     }
   };
 

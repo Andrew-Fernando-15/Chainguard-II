@@ -1,0 +1,586 @@
+{
+  "chainId": 1337,
+  "contractAddress": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+  "exportedAt": "2026-12-30T10:33:51.065Z",
+  "totalMongoRecords": 23,
+  "retrievedReceiptsCount": 23,
+  "missingReceiptsCount": 0,
+  "missingReceipts": [],
+  "receipts": [
+    {
+      "mongoId": "6acd07f0bab01b994fc471da",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 44,
+      "txHash": "0xeccc44c545f875189b8bd186e36b0d1c34d9383c4206f98e9cb0eb2b41df056b",
+      "status": 1,
+      "blockNumber": 65,
+      "blockHash": "0xf7137afa5c1bb8b43fd01534ff0ba365c0144cc40fac6d65fe45642cba6c6921",
+      "blockTimestamp": 1791821824,
+      "blockTimestampIso": "2026-10-12T16:17:04.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 44,
+            "caseId": "CASE-10239",
+            "fileHash": "1fd11fca700e7133e7c69e8ba5b8b6fafed691f6458a4224a06bc741a68c924c",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd07f1bab01b994fc471e2",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 45,
+      "txHash": "0xcfd7f471aebd2b53e6711d50873bb728f154d449e9b94f2e12b704df5be9cfef",
+      "status": 1,
+      "blockNumber": 66,
+      "blockHash": "0x56333784db886ef14a6b0e93f06011d293522154220347865aec6d7c9a966f19",
+      "blockTimestamp": 1791821825,
+      "blockTimestampIso": "2026-10-12T16:17:05.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 45,
+            "caseId": "CASE-10239",
+            "fileHash": "8ab080c1406dff77f8897955cf977e9ad779e40ab3a07bc2f8694fbd2fc2be21",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd0956bab01b994fc4722f",
+      "caseId": "CASE-10231",
+      "blockchainEvidenceId": 46,
+      "txHash": "0x9d4179bdc74490084dc124aa257929c4d82383c57fd4e4678031d633edd19069",
+      "status": 1,
+      "blockNumber": 67,
+      "blockHash": "0xbdfd4e6032e566094e2d0a15ed7b1e4e5fa290cfec062851ff0dd9d75daad78d",
+      "blockTimestamp": 1791822183,
+      "blockTimestampIso": "2026-10-12T16:23:03.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 46,
+            "caseId": "CASE-10231",
+            "fileHash": "c28bbaf0d47bd82798c772089f0bcd5459bf4c7bd322e89491e51619a7630206",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd0956bab01b994fc47237",
+      "caseId": "CASE-10231",
+      "blockchainEvidenceId": 47,
+      "txHash": "0x0853256777c2a799c176a63eba52afc3952ca65ad5e48ae3ff43712d1acfd6eb",
+      "status": 1,
+      "blockNumber": 68,
+      "blockHash": "0x8ed4215434dd94b5fdcdf49a8c32c044c77256f3b0dad2c56e62439e7600e461",
+      "blockTimestamp": 1791822183,
+      "blockTimestampIso": "2026-10-12T16:23:03.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 47,
+            "caseId": "CASE-10231",
+            "fileHash": "0b69cbe59ac1b282172c70324281aa9f9d5609eef6b7327f8166af4fc40c283e",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd096fbab01b994fc47241",
+      "caseId": "CASE-10231",
+      "blockchainEvidenceId": 48,
+      "txHash": "0x58b62a6800f7e1b7e0128d0d87be34c655a258647fc1b8ae60ba351ab791369c",
+      "status": 1,
+      "blockNumber": 69,
+      "blockHash": "0x0cea91a91a37fffc44375e67594e360d5eb83507cb35bfe4bd5a18030788bd80",
+      "blockTimestamp": 1791822208,
+      "blockTimestampIso": "2026-10-12T16:23:28.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 48,
+            "caseId": "CASE-10231",
+            "fileHash": "3ca039c5e30786d679247e3c00f68cdbb0d1e1e9b65a319a96c3734b24385952",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd0970bab01b994fc47247",
+      "caseId": "CASE-10231",
+      "blockchainEvidenceId": 49,
+      "txHash": "0xcfc56512420d7be77c0069b45e9a63fbf1774d91a1db9f06cbf69489320e4735",
+      "status": 1,
+      "blockNumber": 70,
+      "blockHash": "0x6f5d4ac102882b4c9b990a6a57b2aa50df6a6ed27bd8f8ec61d785678db35e55",
+      "blockTimestamp": 1791822209,
+      "blockTimestampIso": "2026-10-12T16:23:29.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 49,
+            "caseId": "CASE-10231",
+            "fileHash": "49fca00f106e825666a5ba7110222d0461d34c3e6c949394b804232678adda11",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd098fbab01b994fc472a7",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 50,
+      "txHash": "0x3187595c0d679ebcb75d21bad2cbccc7f606a0047c241c4bf509a24d2b5d2b35",
+      "status": 1,
+      "blockNumber": 71,
+      "blockHash": "0xe6eb1474e78d174af328307fc90a173d50154024f581963a6f7876a6be44accd",
+      "blockTimestamp": 1791822240,
+      "blockTimestampIso": "2026-10-12T16:24:00.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 50,
+            "caseId": "CASE-10239",
+            "fileHash": "e82a83b272adce90b75c9f887b0acc6d2f4a538016b72dd85c750d25789b29c9",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd098fbab01b994fc472af",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 51,
+      "txHash": "0xb08a77fcb8dfb6b643b5a877674e0d3ecda3d67a26f1716a6b331ee94b02866e",
+      "status": 1,
+      "blockNumber": 72,
+      "blockHash": "0x23cc6e44f7f7bc179309f1100ca250f85abb4198b201a3e56f8f3b36345fe128",
+      "blockTimestamp": 1791822240,
+      "blockTimestampIso": "2026-10-12T16:24:00.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 51,
+            "caseId": "CASE-10239",
+            "fileHash": "61b6c7a933e276856002bfca9895dbd016cf3758985f99aac95e25326ff6672a",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd0990bab01b994fc472b5",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 52,
+      "txHash": "0xbaf8c7a1f8d179f4aa6936cd28f90e8f1b34ab8f608d2f6914a0744d6819b98e",
+      "status": 1,
+      "blockNumber": 73,
+      "blockHash": "0x5c65e37e80fd654d54efccda6c8c176545552ab11b282389025272d01771d079",
+      "blockTimestamp": 1791822241,
+      "blockTimestampIso": "2026-10-12T16:24:01.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 52,
+            "caseId": "CASE-10239",
+            "fileHash": "1a4578a59bdb15ff1146bcb54e64b7160c557c12b5e24b45885894d87ac6828e",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd0990bab01b994fc472bb",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 53,
+      "txHash": "0xe212c7902bca285f4681d746c9f61ba43be0573d391e125974a192d6d25e009f",
+      "status": 1,
+      "blockNumber": 74,
+      "blockHash": "0xc1f6a800829f7cc42228c8cd2bea5db3aa08ba610d009108830da2f2c6dabff4",
+      "blockTimestamp": 1791822241,
+      "blockTimestampIso": "2026-10-12T16:24:01.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 53,
+            "caseId": "CASE-10239",
+            "fileHash": "2ec858edf6d5fd43b0f6b9347ac4a74d374d664eab2f7a5573c415ebce69c86c",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd09acbab01b994fc472c5",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 54,
+      "txHash": "0x712b4837f0c6841c87521146a83b95610d5587177f00e0a2b9b56f22e2245460",
+      "status": 1,
+      "blockNumber": 75,
+      "blockHash": "0xb62b8b73ef9d59d85acccbc5e946ec5564bf25e9ba8bd7b3ed5d4c5195744a95",
+      "blockTimestamp": 1791822269,
+      "blockTimestampIso": "2026-10-12T16:24:29.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 54,
+            "caseId": "CASE-10239",
+            "fileHash": "07c8447fccb48fbc1168770210c53a5fad02362534ca3740e62cfe781262b9e7",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd09adbab01b994fc472cb",
+      "caseId": "CASE-10239",
+      "blockchainEvidenceId": 55,
+      "txHash": "0x6365f6a25878b0ce1c3ac34ffc7f3034b5bbac9ed7603d148ad09097bebc31c5",
+      "status": 1,
+      "blockNumber": 76,
+      "blockHash": "0x92df1a84f39fc3cefa06b9fe20f390f524701b64a88e78eb9eda3dbfd275c1ba",
+      "blockTimestamp": 1791822270,
+      "blockTimestampIso": "2026-10-12T16:24:30.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 55,
+            "caseId": "CASE-10239",
+            "fileHash": "80c113e71e659095ac03f803cfda4b41b42045456bc960ed206fc0859db14783",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd1a003103ea3ab94c2a3f",
+      "caseId": "CASE-10234",
+      "blockchainEvidenceId": 64,
+      "txHash": "0x96c853f606f9b0280e05d57c4c5c45ff483c718acefade8b751bd3da15a0e203",
+      "status": 1,
+      "blockNumber": 85,
+      "blockHash": "0x19aa86026f5cfda63178fdd24c49af29d0b12f1d29ff11d9aecd479968d29dfb",
+      "blockTimestamp": 1791826450,
+      "blockTimestampIso": "2026-10-12T17:34:10.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 64,
+            "caseId": "CASE-10234",
+            "fileHash": "ca2285b26de61931ebadd8a9d82f2e072a5d5720ddb770a697bffa17ab375699",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd1a013103ea3ab94c2a47",
+      "caseId": "CASE-10234",
+      "blockchainEvidenceId": 65,
+      "txHash": "0x9f4b4fee5d9979138ae08cbebb9bbe419c9589083673a211c2d60bfb7c885370",
+      "status": 1,
+      "blockNumber": 86,
+      "blockHash": "0x6f562106f4a189546cbd4be1cecb82a44d73c0d013b9b61ea9a42d2a44d1a725",
+      "blockTimestamp": 1791826451,
+      "blockTimestampIso": "2026-10-12T17:34:11.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 65,
+            "caseId": "CASE-10234",
+            "fileHash": "98df82aa0b6b575b874af1b02d375cde071e6a41fc472bacbe4ebfa4f6bf2047",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd1a313103ea3ab94c2aa9",
+      "caseId": "CASE-10234",
+      "blockchainEvidenceId": 66,
+      "txHash": "0x1941d24da5a915bee7056f80b493041053a6a7cb8d75219f9dc6cfeeb6986790",
+      "status": 1,
+      "blockNumber": 87,
+      "blockHash": "0x5afd2760475e16c6fa43a800ed9ce5a195a39ebe079115bd2f4c8ed9d743d4f3",
+      "blockTimestamp": 1791826498,
+      "blockTimestampIso": "2026-10-12T17:34:58.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 66,
+            "caseId": "CASE-10234",
+            "fileHash": "c184379a57d975248a74021a4d2eabc997c49ecba765fe3459d505b593f6cef3",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd1a6b3103ea3ab94c2b29",
+      "caseId": "CASE-10244",
+      "blockchainEvidenceId": 67,
+      "txHash": "0x33845ab13c224b53b57fac4000773bed3b70b7336c12e31b20f78ce7d46fab2e",
+      "status": 1,
+      "blockNumber": 88,
+      "blockHash": "0x3c2fb76f4238dd80ecd10c8e8ae329de9a99860766a0b6b1212a5eaa1ab9ee30",
+      "blockTimestamp": 1791826555,
+      "blockTimestampIso": "2026-10-12T17:35:55.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 67,
+            "caseId": "CASE-10244",
+            "fileHash": "7f31f4f67ddfc4b3d6f95947f2e0362f7cf876f6f92588b0382fed32a81a7bb9",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd21fcf169f5d240448dd0",
+      "caseId": "CASE-10237",
+      "blockchainEvidenceId": 68,
+      "txHash": "0x8c720b0b6a96e170da58f6c589b0da75c9ca0c7a1bd3b6bf926c02937198f093",
+      "status": 1,
+      "blockNumber": 92,
+      "blockHash": "0x1a67dfd033717cac85a06b994ea798be34d616327ca5ad25a84ddb3b28cb390e",
+      "blockTimestamp": 1791828493,
+      "blockTimestampIso": "2026-10-12T18:08:13.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 68,
+            "caseId": "CASE-10237",
+            "fileHash": "7e41d01d54d2a67f55254fdf12cb6feb7ea9fd7889bc402af839a5294d2e7353",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6acd21fcf169f5d240448dd8",
+      "caseId": "CASE-10237",
+      "blockchainEvidenceId": 69,
+      "txHash": "0x55314b438acf109a3d4162b98ed2700bcd3d26e322243a4813b2e9e2165c9ee1",
+      "status": 1,
+      "blockNumber": 93,
+      "blockHash": "0x8457ed4244655855f0b4136d02c4bd59c4b35dfdccb885621aa296a56e57d0f5",
+      "blockTimestamp": 1791828494,
+      "blockTimestampIso": "2026-10-12T18:08:14.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 69,
+            "caseId": "CASE-10237",
+            "fileHash": "c12885131ad862ac95c46f555c569e02c8e36dd376866185ca6cede3a6d0004a",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6ad250fb19dd1c7989922326",
+      "caseId": "CASE-10235",
+      "blockchainEvidenceId": 70,
+      "txHash": "0x2fa100ef865d92c7373174a5612ae3dd5dfa7351ee8c3790a2c8e8aa74b2d662",
+      "status": 1,
+      "blockNumber": 96,
+      "blockHash": "0x0dc9f99617ec41ecaab638614319852919879a35991ba514631fb3624649bd00",
+      "blockTimestamp": 1792168205,
+      "blockTimestampIso": "2026-10-16T16:30:05.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 70,
+            "caseId": "CASE-10235",
+            "fileHash": "78c9891d0ce12868724fb491ed8b17258869a8bd4dfd5e5431c9644546ebeb9d",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6ad26d871bbd74b30ec7865f",
+      "caseId": "CASE-10236",
+      "blockchainEvidenceId": 71,
+      "txHash": "0x1b418ac0784863bc29caf7a9e0e33f1d221e2b82034edc052a1fd97cdc1e34b6",
+      "status": 1,
+      "blockNumber": 105,
+      "blockHash": "0xb2861889a232aacfe94051bdd5e290e37c2c7bbcd8d4ca3c3e4cc1185c74e7d5",
+      "blockTimestamp": 1792175512,
+      "blockTimestampIso": "2026-10-16T18:31:52.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 71,
+            "caseId": "CASE-10236",
+            "fileHash": "d23fd5261667d5dbc56843fafd338a0ba9566df7acbb0cf16773173b0e9f1a2f",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6ad26d881bbd74b30ec78667",
+      "caseId": "CASE-10236",
+      "blockchainEvidenceId": 72,
+      "txHash": "0xbfc32db6a04ba525063cf6e5ea2a0f50054f9f54c3f8cd0aea7ee740bbf4970b",
+      "status": 1,
+      "blockNumber": 106,
+      "blockHash": "0xf190189ccdd16da958b9405e30d96c3da9c043b4a39f9de124f3b74f2add766c",
+      "blockTimestamp": 1792175512,
+      "blockTimestampIso": "2026-10-16T18:31:52.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 72,
+            "caseId": "CASE-10236",
+            "fileHash": "5d3d7811c99edd3228e736fe84373dd03363e470580fb5c39da87318d3ecd1db",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6ad26db31bbd74b30ec786f3",
+      "caseId": "CASE-10236",
+      "blockchainEvidenceId": 73,
+      "txHash": "0x3c753e0a1146b3ddc336be0fcfb36d6c0089b26f0646da184369b356c73a2a15",
+      "status": 1,
+      "blockNumber": 107,
+      "blockHash": "0x0862f554b7a74ae27ce4cfc6aa1ebacd53bc147f6eb7affcc68955f8c1843fff",
+      "blockTimestamp": 1792175555,
+      "blockTimestampIso": "2026-10-16T18:32:35.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 73,
+            "caseId": "CASE-10236",
+            "fileHash": "bf0e9ac759e66906d55aea0ef5ffd0a26ffbf5ca4c3ef90acf1e645e4a6dd633",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    },
+    {
+      "mongoId": "6adc84adebf701a958122173",
+      "caseId": "CASE-10244",
+      "blockchainEvidenceId": 74,
+      "txHash": "0x2dc47b0ad1d777f827307b2e4efec64ca492faadeecbddfca47f86075104b637",
+      "status": 1,
+      "blockNumber": 132,
+      "blockHash": "0xc599d3024fbff2b70071b14ff20c83e5982500fc02b151e15d3bf2eda0742e2f",
+      "blockTimestamp": 1792836807,
+      "blockTimestampIso": "2026-10-24T10:13:27.000Z",
+      "from": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1",
+      "to": "0x5b1869D9A4C187F2EAa108f3062412ecf0526b24",
+      "gasUsed": "280362",
+      "decodedEvents": [
+        {
+          "name": "EvidenceAdded",
+          "args": {
+            "evidenceId": 74,
+            "caseId": "CASE-10244",
+            "fileHash": "192fab6f3c3c4fb887deb25c7ef5c24c20e577c90a3d88b0fe89d2d65b24464c",
+            "uploadedBy": "0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1"
+          }
+        }
+      ]
+    }
+  ]
+}

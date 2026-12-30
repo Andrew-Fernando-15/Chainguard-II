@@ -17,7 +17,7 @@ assertDestructiveScriptAllowed(
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/chainguard';
 
 async function removeGeneralFolder() {
-  console.log('Connecting to MongoDB at:', MONGO_URI);
+  console.log('Connecting to MongoDB...');
   await mongoose.connect(MONGO_URI);
   console.log('✅ Connected to MongoDB.');
 

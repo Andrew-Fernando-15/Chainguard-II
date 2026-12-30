@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiUploadCloud, FiFile, FiCheckCircle, FiX, FiLoader, FiFolder, FiFolderPlus, FiLayers, FiArrowLeft } from 'react-icons/fi';
+import { FiUploadCloud, FiFile, FiCheckCircle, FiAlertTriangle, FiX, FiLoader, FiFolder, FiFolderPlus, FiLayers, FiArrowLeft } from 'react-icons/fi';
 import { sha256File, shortHash } from '../utils/hash';
 import { uploadEvidence, getCaseFolders, createCaseFolder, listCases } from '../services/api';
+import { interpretUploadResponse, interpretUploadError } from '../utils/uploadStatus';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -58,6 +59,8 @@ export default function Upload() {
   const [dragOver, setDragOver] = useState(false);
   const [stage, setStage] = useState('idle'); // idle | hashing | filling | uploading | chaining | done
   const [chainInfo, setChainInfo] = useState(null);
+  const [uploadSummary, setUploadSummary] = useState(null);
+  const [uploadFailure, setUploadFailure] = useState(null);
   
   // Auto-redirect timer state
   const [countdown, setCountdown] = useState(12);
@@ -82,8 +85,18 @@ export default function Upload() {
   });
 
   const inputRef = useRef(null);
+  const chainingTimerRef = useRef(null);
   const { pushToast } = useToast();
   const { token } = useAuth();
+
+  useEffect(() => {
+    return () => {
+      if (chainingTimerRef.current) {
+        clearTimeout(chainingTimerRef.current);
+        chainingTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Navigate back to the previous screen or case detail
   const handleGoBack = useCallback(() => {
@@ -103,9 +116,9 @@ export default function Upload() {
     navigate(-1);
   }, [navigate, meta.caseId, cases]);
 
-  // Auto-redirect countdown (10-15s, set to 12s) when upload completes
+  // Auto-redirect countdown (10-15s, set to 12s) only when ALL files succeed
   useEffect(() => {
-    if (stage !== 'done' || redirectCancelled) return;
+    if (stage !== 'done' || redirectCancelled || uploadSummary?.partialSuccess) return;
 
     setCountdown(12);
     const interval = setInterval(() => {
@@ -120,7 +133,7 @@ export default function Upload() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [stage, redirectCancelled, handleGoBack]);
+  }, [stage, redirectCancelled, uploadSummary, handleGoBack]);
 
   // Load cases for easy case selection / auto-population
   useEffect(() => {
@@ -271,6 +284,8 @@ export default function Upload() {
     }
 
     setStage('uploading');
+    setUploadSummary(null);
+    setUploadFailure(null);
     try {
       let result;
       if (fileList.length === 1) {
@@ -309,27 +324,61 @@ export default function Upload() {
         );
       }
 
+      const summary = interpretUploadResponse(result, fileList.length, selectedFolder || 'Root');
+      if (!summary.valid) {
+        setStage('filling');
+        setRedirectCancelled(true);
+        setChainInfo(null);
+        setUploadSummary(null);
+        setUploadFailure({
+          message: summary.toastMessage,
+          failedFiles: summary.failedFiles,
+          uncertainOutcome: true,
+        });
+        pushToast(summary.toastMessage, 'warning');
+        return;
+      }
+
       setStage('chaining');
-      setTimeout(() => {
-        const chain = result.chainInfo || (result.chainInfos && result.chainInfos[0]) || null;
-        setChainInfo(chain);
+      if (chainingTimerRef.current) {
+        clearTimeout(chainingTimerRef.current);
+      }
+      chainingTimerRef.current = setTimeout(() => {
+        chainingTimerRef.current = null;
+        setChainInfo(summary.safeChainInfo || null);
+        setUploadSummary(summary);
+        if (!summary.autoRedirect) {
+          setRedirectCancelled(true);
+        }
         setStage('done');
-        pushToast(
-          `${fileList.length} evidence file${fileList.length > 1 ? 's' : ''} saved into folder "${selectedFolder || 'Root'}" and committed to blockchain.`,
-          'success'
-        );
+        pushToast(summary.toastMessage, summary.toastType);
       }, 500);
     } catch (err) {
+      if (chainingTimerRef.current) {
+        clearTimeout(chainingTimerRef.current);
+        chainingTimerRef.current = null;
+      }
+      if (err?.response?.status === 401) {
+        setStage('filling');
+        return;
+      }
       setStage('filling');
-      const msg = err.response?.data?.error || 'Failed to save evidence. Is the backend running?';
-      pushToast(msg, 'warning');
+      const parsedErr = interpretUploadError(err);
+      setUploadFailure(parsedErr);
+      pushToast(parsedErr.message, 'warning');
     }
   };
 
   const reset = () => {
+    if (chainingTimerRef.current) {
+      clearTimeout(chainingTimerRef.current);
+      chainingTimerRef.current = null;
+    }
     setFileList([]);
     setStage('idle');
     setChainInfo(null);
+    setUploadSummary(null);
+    setUploadFailure(null);
     setRedirectCancelled(false);
     setCountdown(12);
     setShowNewFolderInput(false);
@@ -767,15 +816,62 @@ export default function Upload() {
               </div>
 
               <AnimatePresence>
+                {stage === 'filling' && uploadFailure && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mt-4 rounded-xl bg-red-500/10 border border-red-400/30 p-3.5 text-xs text-frost/80 light:text-navy/80 space-y-2"
+                  >
+                    <p className="flex items-center gap-1.5 text-red-400 font-semibold">
+                      <FiAlertTriangle className="text-base shrink-0" /> Upload Failed
+                    </p>
+                    <p className="text-[11px] text-frost/70 light:text-navy/70">{uploadFailure.message}</p>
+                    {uploadFailure.failedFiles?.length > 0 && (
+                      <ul className="space-y-1 font-mono text-[11px] text-red-300 light:text-red-700">
+                        {uploadFailure.failedFiles.map((ff, idx) => (
+                          <li key={`${ff.fileName}-${idx}`}>
+                            • {ff.fileName}: {ff.error}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </motion.div>
+                )}
+
                 {stage === 'done' && (
                   <motion.div
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="mt-4 rounded-xl bg-green/10 border border-green/20 p-3.5 font-mono text-xs text-frost/80 light:text-navy/80 space-y-2.5"
+                    className={`mt-4 rounded-xl border p-3.5 font-mono text-xs text-frost/80 light:text-navy/80 space-y-2.5 ${
+                      uploadSummary?.partialSuccess
+                        ? 'bg-orange-400/10 border-orange-400/30'
+                        : 'bg-green/10 border-green/20'
+                    }`}
                   >
-                    <p className="flex items-center gap-1.5 text-green font-sans font-semibold">
-                      <FiCheckCircle className="text-base" /> Upload & Blockchain Verified!
-                    </p>
+                    {uploadSummary?.partialSuccess ? (
+                      <>
+                        <p className="flex items-center gap-1.5 text-orange-400 font-sans font-semibold">
+                          <FiAlertTriangle className="text-base shrink-0" /> Partial Upload Completed — Review Failed Files
+                        </p>
+                        <p className="text-[11px] text-frost/70 light:text-navy/70 font-sans">
+                          {uploadSummary.uploadedCount} file{uploadSummary.uploadedCount === 1 ? '' : 's'} uploaded successfully;{' '}
+                          <span className="text-orange-400 font-semibold">
+                            {uploadSummary.failedCount} file{uploadSummary.failedCount === 1 ? '' : 's'} failed
+                          </span>. Successful records were preserved.
+                        </p>
+                        <ul className="space-y-1 rounded-lg bg-black/20 light:bg-navy/5 p-2.5 text-[11px] text-orange-300 light:text-orange-800">
+                          {uploadSummary.failedFiles.map((ff, idx) => (
+                            <li key={`${ff.fileName}-${idx}`} className="break-words">
+                              • <span className="font-semibold">{ff.fileName}</span>: {ff.error}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="flex items-center gap-1.5 text-green font-sans font-semibold">
+                        <FiCheckCircle className="text-base" /> Upload & Blockchain Verified!
+                      </p>
+                    )}
                     <p className="text-[11px] text-frost/60 light:text-navy/60 font-sans">
                       Folder: <span className="text-cyan font-semibold">{selectedFolder || 'Root'}</span>
                     </p>
@@ -785,9 +881,9 @@ export default function Upload() {
                       </p>
                     )}
 
-                    {/* Auto-redirect countdown & return buttons */}
+                    {/* Auto-redirect countdown & return buttons (disabled on partial failure) */}
                     <div className="rounded-lg bg-navy/60 light:bg-white/60 border border-white/10 light:border-navy/10 p-2.5 font-sans">
-                      {!redirectCancelled ? (
+                      {!redirectCancelled && !uploadSummary?.partialSuccess ? (
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-frost/80 light:text-navy/80 flex items-center gap-1.5 font-medium">
@@ -820,7 +916,9 @@ export default function Upload() {
                         </div>
                       ) : (
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-frost/60 light:text-navy/60">Auto-redirect paused</span>
+                          <span className="text-frost/60 light:text-navy/60">
+                            {uploadSummary?.partialSuccess ? 'Auto-redirect disabled due to failed files' : 'Auto-redirect paused'}
+                          </span>
                           <button
                             type="button"
                             onClick={handleGoBack}
