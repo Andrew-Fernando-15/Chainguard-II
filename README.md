@@ -23,7 +23,7 @@ ChainGuard-II extends the original **ChainGuard** project with private cloud evi
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
-- [Demo Access Credentials](#demo-access-credentials)
+- [Demo Login Credentials](#demo-login-credentials)
 - [Documentation](#documentation)
 - [Team](#team)
 
@@ -162,32 +162,26 @@ See [backend/.env.example](backend/.env.example) and [chainguard/.env.example](c
 | :--- | :--- | :--- | :--- |
 | `VITE_API_URL` | Yes (prod) | Frontend public | Backend API base URL (e.g., `https://<render-service>.onrender.com/api`; defaults to `http://localhost:5000/api` locally). Never place server secrets in `VITE_*` variables. |
 
-## Demo Access Credentials
+## Demo Login Credentials
 
-Four individual **Special Visitor** demonstration accounts are available for exploring Chainguard-II across each primary role:
+These are shared **Special Visitor** demonstration accounts for evaluators to explore the Chainguard-II prototype across each primary role. Access is restricted strictly to isolated demo/staging functionality and synthetic demonstration data.
 
-| Primary Role | Sub-role | Demo Username |
-| :--- | :--- | :--- |
-| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` |
-| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` |
-| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` |
-| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` |
+| Primary Role | Sub-role | Username | Password |
+| :--- | :--- | :--- | :--- |
+| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` | `2nN6t6mbR7-$VPj-` |
+| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` | `3#JqHV7cTTvXfN!C` |
+| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` | `!2A_h*%fFoxq5eJ@` |
+| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` | `+TEw^w7sAaUgcxQS` |
 
 ### How These Accounts Work
 
-- Each account has an individual identity and its own login credentials.
 - The **primary role** (`Police`, `Forensic`, `CBI`, or `Judge`) determines the corresponding dashboard and permitted workflow.
 - `SPECIAL_VISITOR` is an additional restrictive **sub-role**, not a replacement for the primary role.
-- These accounts are intended strictly for demonstrations and testing.
 - Access is restricted to **synthetic demonstration data** isolated from operational records and other visitor accounts.
-- Visitor-specific quotas and session restrictions apply (server-enforced upload/case/transaction limits and 60-minute sessions).
+- Server-enforced quotas and 60-minute session restrictions apply.
 - Visitors cannot access operational records, escalate privileges, manage users, delete records, conceal/restore records, or bypass evidence-integrity controls.
 
-### Passwords
-
-Passwords are **not** published in this repository and are distributed separately to authorized demonstrators. Operational `Police`, `Forensic`, `CBI`, and `Judge` credentials are private and are never shared as demo credentials.
-
-> **Security Notice:** These are staging/demonstration credentials only. They are subject to rotation, expiry, or suspension by the administrator and must not be used for production access.
+> **Security Notice:** These are staging/demonstration credentials only and may be rotated, expired, or suspended at any time. Operational `Police`, `Forensic`, `CBI`, and `Judge` credentials and all infrastructure secrets remain private and are never published in this repository.
 
 ## Documentation
 
