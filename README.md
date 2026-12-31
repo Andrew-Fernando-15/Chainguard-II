@@ -16,6 +16,8 @@ ChainGuard-II extends the original **ChainGuard** project with private cloud evi
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.20-363636?logo=solidity&logoColor=white)
 ![Hardhat](https://img.shields.io/badge/Hardhat-2-FFF100?logo=ethereum&logoColor=black)
 
+**Live Demo:** [https://chainguard-ii.pages.dev/](https://chainguard-ii.pages.dev/)
+
 ## Demo Login Credentials
 
 These are shared **Special Visitor** demonstration accounts for evaluators to explore the Chainguard-II prototype across each primary role. Access is restricted strictly to isolated demo/staging functionality and synthetic demonstration data.
