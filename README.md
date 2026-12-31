@@ -168,10 +168,10 @@ These are shared **Special Visitor** demonstration accounts for evaluators to ex
 
 | Primary Role | Sub-role | Username | Password |
 | :--- | :--- | :--- | :--- |
-| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` | `2nN6t6mbR7-$VPj-` |
-| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` | `3#JqHV7cTTvXfN!C` |
-| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` | `!2A_h*%fFoxq5eJ@` |
-| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` | `+TEw^w7sAaUgcxQS` |
+| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` | `Police-Demo-26!` |
+| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` | `Forensic-Demo-26!` |
+| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` | `CBI-Demo-26!` |
+| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` | `Judge-Demo-26!` |
 
 ### How These Accounts Work
 
