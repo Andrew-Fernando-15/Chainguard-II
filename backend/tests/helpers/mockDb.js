@@ -13,6 +13,9 @@ function matchesCondition(value, cond) {
     if ('$in' in cond) {
       return cond.$in.some((item) => String(item) === String(value));
     }
+    if ('$exists' in cond) {
+      return (value !== undefined) === Boolean(cond.$exists);
+    }
     if ('$ne' in cond) {
       return String(value) !== String(cond.$ne);
     }
@@ -41,6 +44,10 @@ function matchesCondition(value, cond) {
 
 function matchesQuery(doc, query = {}) {
   for (const [key, cond] of Object.entries(query)) {
+    if (key === '$or' && Array.isArray(cond)) {
+      if (!cond.some((sub) => matchesQuery(doc, sub))) return false;
+      continue;
+    }
     const val = getNestedValue(doc, key);
     if (!matchesCondition(val, cond)) return false;
   }
@@ -193,7 +200,7 @@ export function installInMemoryMongoose() {
 
   for (const { Model, store } of models) {
     const saved = {};
-    for (const method of ['find', 'findOne', 'findById', 'create', 'countDocuments', 'findByIdAndUpdate', 'updateOne']) {
+    for (const method of ['find', 'findOne', 'findById', 'create', 'countDocuments', 'findByIdAndUpdate', 'findOneAndUpdate', 'updateOne']) {
       saved[method] = Model[method];
     }
     originals.push({ Model, saved });
@@ -237,6 +244,22 @@ export function installInMemoryMongoose() {
 
     Model.findByIdAndUpdate = async (id, update = {}, options = {}) => {
       const idx = store.findIndex((d) => String(d._id) === String(id));
+      if (idx < 0) return null;
+      const updated = { ...store[idx], ...(update.$set || update), updatedAt: new Date() };
+      store[idx] = updated;
+      const wrapped = wrapDoc(store, updated, resolvers);
+      if (!options.select) return wrapped;
+      const projected = projectFields(wrapped, options.select);
+      Object.defineProperty(projected, 'toObject', {
+        enumerable: false,
+        configurable: true,
+        value: () => ({ ...projected }),
+      });
+      return projected;
+    };
+
+    Model.findOneAndUpdate = async (query = {}, update = {}, options = {}) => {
+      const idx = store.findIndex((d) => matchesQuery(d, query));
       if (idx < 0) return null;
       const updated = { ...store[idx], ...(update.$set || update), updatedAt: new Date() };
       store[idx] = updated;

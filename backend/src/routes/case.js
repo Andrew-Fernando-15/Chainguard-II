@@ -3,27 +3,49 @@ import Case from '../models/Case.js';
 import User from '../models/User.js';
 import Evidence from '../models/Evidence.js';
 import AccessLog from '../models/AccessLog.js';
-import { verifyToken, checkCaseAllotment } from '../middleware/auth.js';
+import {
+  verifyToken,
+  checkCaseAllotment,
+  isOversightUser,
+  isSpecialVisitor,
+  checkVisitorAccountStatus,
+  buildNamespaceQuery,
+  isRecordVisibleToUser,
+} from '../middleware/auth.js';
+import { reserveVisitorCaseQuota } from '../services/visitorQuota.js';
 import { sendServerError } from '../utils/errors.js';
 
 const router = express.Router();
 
 router.use(verifyToken);
 
+// System-wide no-delete policy guard
+router.delete('*', (req, res) => {
+  return res.status(403).json({
+    error: 'Permanent deletion of cases is prohibited under the immutable record policy.',
+  });
+});
+
 // GET /api/cases
-// Returns cases allotted to the current user (or all if CBI)
+// Returns cases allotted to the current user (or all operational non-concealed if CBI/Judge)
 router.get('/', async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(401).json({ error: 'User not found' });
+    const status = checkVisitorAccountStatus(user, req.user);
+    if (!status.active) return res.status(status.status).json({ error: status.error });
 
-    if (user.position === 'CBI' || user.position === 'Judge') {
-      const allCases = await Case.find();
+    const scopeQuery = buildNamespaceQuery(user);
+
+    if (isOversightUser(user)) {
+      const allCases = await Case.find(scopeQuery);
       return res.json(allCases);
     }
-    
-    // Check if the user's name is in the allottedTo array
-    const allottedCases = await Case.find({ allottedTo: user.name });
+
+    // Operational non-oversight or SPECIAL_VISITOR: strictly scoped by namespace/owner + allotment + non-concealed
+    const allottedCases = await Case.find({
+      ...scopeQuery,
+      allottedTo: user.name,
+    });
     res.json(allottedCases);
   } catch (err) {
     sendServerError(res, 'listCases', err, 'Failed to fetch cases');
@@ -31,14 +53,24 @@ router.get('/', async (req, res) => {
 });
 
 // POST /api/cases
-// Create a new case. Restricted to Police.
+// Create a new case. Restricted to Police (or Police + SPECIAL_VISITOR for isolated demo cases).
 router.post('/', async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(401).json({ error: 'User not found' });
+    const status = checkVisitorAccountStatus(user, req.user);
+    if (!status.active) return res.status(status.status).json({ error: status.error });
 
     if (user.position !== 'Police') {
       return res.status(403).json({ error: 'Only Police officers can create new cases.' });
+    }
+
+    const isVisitor = isSpecialVisitor(user);
+    if (isVisitor) {
+      try {
+        await reserveVisitorCaseQuota(user, { details: `Demo case ${req.body?.caseId || ''}` });
+      } catch (qErr) {
+        return res.status(qErr.statusCode || 429).json(qErr.payload || { error: qErr.message });
+      }
     }
 
     const { caseId, name } = req.body;
@@ -52,10 +84,10 @@ router.post('/', async (req, res) => {
     }
 
     // Configurable case limit per person (set by Judge / CBI; default unlimited if null/0)
-    if (user.position !== 'Judge' && user.position !== 'CBI') {
+    if (!isVisitor && user.position !== 'Judge' && user.position !== 'CBI') {
       const userDoc = await User.findById(user._id || user.id);
       if (userDoc && typeof userDoc.caseLimit === 'number' && userDoc.caseLimit > 0) {
-        const activeCount = await Case.countDocuments({ allottedTo: user.name });
+        const activeCount = await Case.countDocuments({ allottedTo: user.name, isConcealed: { $ne: true } });
         if (activeCount >= userDoc.caseLimit) {
           return res.status(400).json({
             error: `Case limit reached. Your configured limit is ${userDoc.caseLimit} case(s).`
@@ -68,7 +100,10 @@ router.post('/', async (req, res) => {
       caseId,
       name,
       status: 'Active',
-      allottedTo: [user.name] // Auto-allot to the creator
+      allottedTo: [user.name], // Auto-allot to the creator
+      namespace: isVisitor ? 'demo' : 'operational',
+      ownerVisitorId: isVisitor ? user._id : null,
+      isConcealed: false,
     });
 
     // Log the creation
@@ -77,7 +112,7 @@ router.post('/', async (req, res) => {
       user,
       action: 'CASE_OPENED',
       caseId: newCase.caseId,
-      details: `Created by ${user.name}`,
+      details: isVisitor ? `Demo case created by SPECIAL_VISITOR ${user.name}` : `Created by ${user.name}`,
       req
     });
 
@@ -177,7 +212,11 @@ router.get('/:id/evidence', checkCaseAllotment, async (req, res) => {
       return res.status(404).json({ error: 'Case not found' });
     }
 
-    const items = await Evidence.find({ caseId: caseDoc.caseId }).populate('uploadedBy', 'name role position').sort({ createdAt: -1 });
+    const user = await User.findById(req.user.id);
+    const items = await Evidence.find({
+      caseId: caseDoc.caseId,
+      ...buildNamespaceQuery(user),
+    }).populate('uploadedBy', 'name role position').sort({ createdAt: -1 });
     res.json(items);
   } catch (err) {
     sendServerError(res, 'getCaseEvidence', err, 'Failed to fetch case evidence');
@@ -195,8 +234,11 @@ router.put('/:id/status', checkCaseAllotment, async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
 
-    if (user.position !== 'Judge' && user.position !== 'CBI' && user.role !== 'Investigating Officer') {
+    if (!isOversightUser(user) && user.role !== 'Investigating Officer') {
       return res.status(403).json({ error: 'You are not authorized to change the case status' });
+    }
+    if (isSpecialVisitor(user)) {
+      return res.status(403).json({ error: 'Special visitor accounts cannot change case status' });
     }
 
     let caseDoc;
@@ -254,7 +296,7 @@ router.put('/:id/reopen', async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
 
-    if (user.position !== 'Judge' && user.position !== 'CBI') {
+    if (!isOversightUser(user)) {
       return res.status(403).json({ error: 'Only a Judge or CBI can reopen a closed case.' });
     }
 
@@ -265,7 +307,7 @@ router.put('/:id/reopen', async (req, res) => {
       caseDoc = await Case.findOne({ caseId: req.params.id });
     }
 
-    if (!caseDoc) {
+    if (!caseDoc || !isRecordVisibleToUser(user, caseDoc)) {
       return res.status(404).json({ error: 'Case not found' });
     }
 
@@ -307,7 +349,7 @@ router.put('/:id/assign', async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
 
-    if (user.position !== 'CBI') {
+    if (isSpecialVisitor(user) || user.position !== 'CBI') {
       return res.status(403).json({ error: 'Only CBI can assign officers to a case.' });
     }
 
@@ -323,7 +365,7 @@ router.put('/:id/assign', async (req, res) => {
       caseDoc = await Case.findOne({ caseId: req.params.id });
     }
 
-    if (!caseDoc) {
+    if (!caseDoc || !isRecordVisibleToUser(user, caseDoc)) {
       return res.status(404).json({ error: 'Case not found' });
     }
 
@@ -398,9 +440,12 @@ router.get('/:id/custody', checkCaseAllotment, async (req, res) => {
     const timeline = [];
     const seenKeys = new Set();
 
-    // 1. Gather all evidence items in this case that have on-chain or historical snapshot records
-    const evidenceItems = await Evidence.find({ caseId: caseDoc.caseId })
-      .populate('uploadedBy', 'name position role');
+    // 1. Gather all non-concealed evidence items in this case scoped to user's namespace
+    const user = await User.findById(req.user.id);
+    const evidenceItems = await Evidence.find({
+      caseId: caseDoc.caseId,
+      ...buildNamespaceQuery(user),
+    }).populate('uploadedBy', 'name position role');
 
     for (const ev of evidenceItems) {
       if (ev.blockchainEvidenceId != null) {

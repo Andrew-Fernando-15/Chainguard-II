@@ -9,7 +9,19 @@ import mongoose from 'mongoose';
 import Evidence from '../models/Evidence.js';
 import User from '../models/User.js';
 import Case from '../models/Case.js';
-import { verifyToken, checkCaseAllotment, isOversightUser } from '../middleware/auth.js';
+import {
+  verifyToken,
+  checkCaseAllotment,
+  isOversightUser,
+  isSpecialVisitor,
+  checkVisitorAccountStatus,
+  buildNamespaceQuery,
+  isRecordVisibleToUser,
+} from '../middleware/auth.js';
+import {
+  reserveVisitorUploadQuota,
+  reserveVisitorBlockchainTxQuota,
+} from '../services/visitorQuota.js';
 import { uploadLimiter } from '../middleware/rateLimiters.js';
 import {
   addEvidenceOnChain,
@@ -97,12 +109,28 @@ async function encryptTempFileToDisk(tempPlainPath) {
 }
 
 async function authorizeEvidenceAccess(user, evidence, req, { logDenied = false } = {}) {
+  if (!isRecordVisibleToUser(user, evidence)) {
+    if (logDenied) {
+      await logActivity({
+        user,
+        action: 'ACCESS_DENIED',
+        caseId: evidence.caseId,
+        evidenceId: evidence._id,
+        details: isSpecialVisitor(user)
+          ? 'Visitor denied access outside own demo namespace'
+          : 'Denied access to concealed or cross-namespace evidence',
+        req,
+      });
+    }
+    return { allowed: false, status: 404, error: 'Evidence not found' };
+  }
+
   if (isOversightUser(user)) {
     return { allowed: true };
   }
 
   const caseDoc = await Case.findOne({ caseId: evidence.caseId });
-  if (!caseDoc || !caseDoc.allottedTo.includes(user.name)) {
+  if (!caseDoc || !isRecordVisibleToUser(user, caseDoc) || !caseDoc.allottedTo.includes(user.name)) {
     if (logDenied) {
       await logActivity({
         user,
@@ -149,6 +177,13 @@ export function createEvidenceRouter({
 
   router.use(verifyToken);
 
+  // System-wide no-delete policy guard
+  router.delete('*', (req, res) => {
+    return res.status(403).json({
+      error: 'Permanent deletion of evidence records is prohibited under the immutable record policy.',
+    });
+  });
+
   router.post('/upload', uploadLimiter, upload.any(), attachTempUploadCleanup, checkCaseAllotment, async (req, res) => {
     const uploadedFiles = req.files || [];
     try {
@@ -159,8 +194,22 @@ export function createEvidenceRouter({
       }
 
       const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) {
+        return res.status(accountStatus.status).json({ error: accountStatus.error });
+      }
+      const isVisitor = isSpecialVisitor(user);
+
+      if (isVisitor) {
+        try {
+          await reserveVisitorUploadQuota(user, {
+            fileCount: uploadedFiles.length,
+            files: uploadedFiles,
+            details: `Demo upload batch (${uploadedFiles.length} file(s))`,
+          });
+        } catch (qErr) {
+          return res.status(qErr.statusCode || 429).json(qErr.payload || { error: qErr.message });
+        }
       }
 
       if (user.position === 'Forensic') {
@@ -209,7 +258,7 @@ export function createEvidenceRouter({
       const targetFolder = (folder || 'Root').trim();
       if (targetFolder && targetFolder.toLowerCase() !== 'root') {
         try {
-          const caseDoc = await Case.findOne({ caseId });
+          const caseDoc = await Case.findOne({ caseId, ...buildNamespaceQuery(user) });
           if (caseDoc) {
             if (!caseDoc.folders) caseDoc.folders = [];
             if (!caseDoc.folders.includes(targetFolder)) {
@@ -252,7 +301,11 @@ export function createEvidenceRouter({
           const encrypted = await encryptTempFileToDisk(currentFile.path);
           tempEncPath = encrypted.tempEncPath;
           const ivHex = encrypted.ivHex;
-          const objectKey = normalizeStorageKey(`uploads/${Date.now()}_${ivHex}.enc`);
+          const objectKey = normalizeStorageKey(
+            isVisitor
+              ? `demo/${user._id}/${Date.now()}_${ivHex}.enc`
+              : `uploads/${Date.now()}_${ivHex}.enc`
+          );
 
           await storage.uploadFileStream(objectKey, tempEncPath, {
             contentType: 'application/octet-stream',
@@ -281,6 +334,9 @@ export function createEvidenceRouter({
             fileSize: currentFile.size,
             iv: ivHex,
             blockchainMode: 'none',
+            namespace: isVisitor ? 'demo' : 'operational',
+            ownerVisitorId: isVisitor ? user._id : null,
+            isConcealed: false,
           });
           dbCommitted = true;
 
@@ -297,14 +353,26 @@ export function createEvidenceRouter({
 
           let chainInfo = null;
           try {
-            chainInfo = await blockchain.addEvidenceOnChain(caseId, curFileHash);
-            if (chainInfo) {
-              evidence.blockchainTxId = chainInfo.txHash;
-              evidence.blockchainEvidenceId = chainInfo.evidenceId;
-              evidence.blockchainMode = 'live';
-              evidence.blockchainContractAddress = chainInfo.contractAddress || null;
-              evidence.status = 'verified';
-              await evidence.save();
+            let allowChainTx = true;
+            if (isVisitor) {
+              const txCheck = await reserveVisitorBlockchainTxQuota(user, {
+                details: `Demo tx for ${curFileName}`,
+              });
+              allowChainTx = txCheck.allowed;
+              if (!allowChainTx) {
+                console.warn('Skipping demo blockchain tx due to quota:', txCheck.reason);
+              }
+            }
+            if (allowChainTx) {
+              chainInfo = await blockchain.addEvidenceOnChain(caseId, curFileHash);
+              if (chainInfo) {
+                evidence.blockchainTxId = chainInfo.txHash;
+                evidence.blockchainEvidenceId = chainInfo.evidenceId;
+                evidence.blockchainMode = 'live';
+                evidence.blockchainContractAddress = chainInfo.contractAddress || null;
+                evidence.status = 'verified';
+                await evidence.save();
+              }
             }
           } catch (chainErr) {
             console.error('Blockchain commit failed for file:', curFileName, chainErr.message);
@@ -388,18 +456,19 @@ export function createEvidenceRouter({
   router.get('/', async (req, res) => {
     try {
       const user = await User.findById(req.user.id);
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
 
-      let query = {};
+      let query = buildNamespaceQuery(user);
       if (!isOversightUser(user)) {
-        const allottedCases = await Case.find({ allottedTo: user.name });
+        const allottedCases = await Case.find({ ...query, allottedTo: user.name });
         const allottedCaseIds = allottedCases.map((c) => c.caseId);
-        query = { caseId: { $in: allottedCaseIds } };
+        query = { ...query, caseId: { $in: allottedCaseIds } };
       }
 
       const items = await Evidence.find(query).populate('uploadedBy', 'name role position').sort({ createdAt: -1 }).lean();
       const caseIds = [...new Set(items.map((i) => i.caseId).filter(Boolean))];
-      const caseDocs = await Case.find({ caseId: { $in: caseIds } }, 'caseId name').lean();
+      const caseDocs = await Case.find({ caseId: { $in: caseIds }, ...buildNamespaceQuery(user) }, 'caseId name').lean();
       const caseNameMap = Object.fromEntries(caseDocs.map((c) => [c.caseId, c.name]));
       const itemsWithCase = items.map((item) => ({
         ...item,
@@ -408,6 +477,154 @@ export function createEvidenceRouter({
       return res.json(itemsWithCase);
     } catch (err) {
       return sendServerError(res, 'listEvidence', err, 'Failed to fetch evidence');
+    }
+  });
+
+  // POST /api/evidence/verify-integrity
+  // Authorized integrity verification by evidenceId or SHA-256 hash (works for concealed records
+  // without exposing download paths or granting file download access).
+  router.post('/verify-integrity', async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id);
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
+
+      const { evidenceId, fileHash } = req.body || {};
+      if (!evidenceId && !fileHash) {
+        return res.status(400).json({ error: 'evidenceId or fileHash is required' });
+      }
+
+      const namespaceFilter = buildNamespaceQuery(user, { includeConcealed: true });
+      let record = null;
+
+      if (evidenceId) {
+        if (!mongoose.Types.ObjectId.isValid(evidenceId)) {
+          return res.status(400).json({ error: 'Invalid evidenceId' });
+        }
+        record = await Evidence.findOne({ _id: evidenceId, ...namespaceFilter }).lean();
+      } else {
+        const normalizedHash = String(fileHash).trim().toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(normalizedHash)) {
+          return res.status(400).json({ error: 'fileHash must be a valid 64-character SHA-256 hex string' });
+        }
+        record = await Evidence.findOne({
+          fileHash: { $regex: `^${normalizedHash}$`, $options: 'i' },
+          ...namespaceFilter,
+        }).lean();
+      }
+
+      if (!record) {
+        return res.json({ exists: false, message: 'No matching authorized evidence record found.' });
+      }
+
+      // Authorization check: operational oversight can verify any operational record; others must be allotted or owner.
+      if (!isOversightUser(user)) {
+        const caseDoc = await Case.findOne({ caseId: record.caseId, ...namespaceFilter }).lean();
+        if (!caseDoc || !caseDoc.allottedTo.includes(user.name)) {
+          return res.status(403).json({ error: 'Not authorized to verify this evidence record.' });
+        }
+      }
+
+      const isHistorical =
+        record.blockchainEvidenceId != null && isHistoricalEvidenceId(record.blockchainEvidenceId, record);
+
+      let hashMatch = null;
+      if (fileHash) {
+        const normalizedSupplied = String(fileHash).trim().toLowerCase();
+        hashMatch = normalizedSupplied === String(record.fileHash || '').toLowerCase();
+      }
+
+      const verificationStatus = record.isConcealed
+        ? hashMatch === false
+          ? 'hash_mismatch'
+          : 'concealed_record_verified'
+        : hashMatch === false
+        ? 'hash_mismatch'
+        : 'verified';
+
+      let custodyLogSummary = [];
+      if (record.blockchainEvidenceId != null) {
+        const log = await blockchain.getCustodyLogFromChain(record.blockchainEvidenceId, record);
+        if (Array.isArray(log)) {
+          custodyLogSummary = log.map((entry) => ({
+            action: entry.action,
+            actor: entry.actor,
+            timestamp: entry.timestamp,
+          }));
+        }
+      }
+
+      return res.json({
+        exists: true,
+        isConcealed: Boolean(record.isConcealed),
+        status: record.status,
+        verificationStatus,
+        hashMatch,
+        originalHash: record.fileHash,
+        blockchainTxId: record.blockchainTxId || null,
+        blockchainEvidenceId: record.blockchainEvidenceId ?? null,
+        blockchainMode: record.blockchainMode || 'none',
+        verificationSource: isHistorical ? 'historical_snapshot' : record.blockchainEvidenceId != null ? 'live_blockchain' : 'database_hash',
+        downloadGranted: false,
+        custodyLogSummary,
+      });
+    } catch (err) {
+      return sendServerError(res, 'verifyIntegrity', err, 'Integrity verification failed');
+    }
+  });
+
+  // POST /api/evidence/:id/status - Mark evidence REVOKED or SUPERSEDED (no deletion, preserves original)
+  router.post('/:id/status', async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid evidence ID' });
+      }
+      const { status: nextStatus, reason, replacesEvidenceId } = req.body || {};
+      if (!['REVOKED', 'SUPERSEDED'].includes(nextStatus)) {
+        return res.status(400).json({ error: 'status must be REVOKED or SUPERSEDED' });
+      }
+      const trimmedReason = String(reason || '').trim();
+      if (!trimmedReason) {
+        return res.status(400).json({ error: 'A reason is required to revoke or supersede evidence.' });
+      }
+
+      const user = await User.findById(req.user.id);
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
+      if (isSpecialVisitor(user)) {
+        return res.status(403).json({ error: 'Special visitor accounts cannot alter evidence status.' });
+      }
+
+      const item = await Evidence.findById(req.params.id);
+      if (!item) return res.status(404).json({ error: 'Evidence not found' });
+
+      const access = await authorizeEvidenceAccess(user, item, req, { logDenied: true });
+      if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+      const previousStatus = item.status;
+      item.status = nextStatus;
+      item.correctionReason = trimmedReason;
+      if (replacesEvidenceId && mongoose.Types.ObjectId.isValid(replacesEvidenceId)) {
+        item.replacesEvidenceId = replacesEvidenceId;
+      }
+      await item.save();
+
+      await logActivity({
+        user,
+        action: 'EVIDENCE_STATUS_CHANGED',
+        caseId: item.caseId,
+        evidenceId: item._id,
+        fileName: item.fileName,
+        details: `Status changed from ${previousStatus} to ${nextStatus}: ${trimmedReason}`,
+        req,
+      });
+
+      return res.json({
+        message: `Evidence marked as ${nextStatus}; original file, hash, and history remain preserved.`,
+        evidence: item,
+      });
+    } catch (err) {
+      return sendServerError(res, 'updateEvidenceStatus', err, 'Failed to update evidence status');
     }
   });
 
@@ -420,7 +637,8 @@ export function createEvidenceRouter({
       if (!item) return res.status(404).json({ error: 'Evidence not found' });
 
       const user = await User.findById(req.user.id);
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
 
       const access = await authorizeEvidenceAccess(user, item, req, { logDenied: true });
       if (!access.allowed) {
@@ -442,7 +660,8 @@ export function createEvidenceRouter({
       if (!item) return res.status(404).json({ error: 'Evidence not found' });
 
       const user = await User.findById(req.user.id);
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
 
       const access = await authorizeEvidenceAccess(user, item, req, { logDenied: true });
       if (!access.allowed) {
@@ -517,7 +736,8 @@ export function createEvidenceRouter({
       if (!item) return res.status(404).json({ error: 'Evidence not found' });
 
       const user = await User.findById(req.user.id);
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
 
       const access = await authorizeEvidenceAccess(user, item, req, { logDenied: true });
       if (!access.allowed) {
@@ -597,7 +817,8 @@ export function createEvidenceRouter({
       if (!evidence) return res.status(404).json({ error: 'Evidence record not found in database' });
 
       const user = await User.findById(req.user.id);
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const accountStatus = checkVisitorAccountStatus(user, req.user);
+      if (!accountStatus.active) return res.status(accountStatus.status).json({ error: accountStatus.error });
 
       const access = await authorizeEvidenceAccess(user, evidence, req, { logDenied: true });
       if (!access.allowed) {

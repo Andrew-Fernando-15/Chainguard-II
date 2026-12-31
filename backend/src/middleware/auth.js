@@ -6,8 +6,68 @@ import { logActivity } from '../services/aiAnomalyEngine.js';
 import { sendServerError } from '../utils/errors.js';
 import { isPlaceholderSecret, isAdminSecretValid } from '../utils/secrets.js';
 
-export function isOversightUser(user) {
+export function isSpecialVisitor(user) {
   if (!user) return false;
+  return user.subRole === 'SPECIAL_VISITOR' || user.accountGroup === 'visitor';
+}
+
+export function isVisitorExpired(user, now = new Date()) {
+  if (!isSpecialVisitor(user) || !user.expiresAt) return false;
+  return new Date(user.expiresAt).getTime() <= now.getTime();
+}
+
+export function checkVisitorAccountStatus(user, decodedToken = null) {
+  if (!user) {
+    return { active: false, status: 401, error: 'User not found' };
+  }
+  if (!isSpecialVisitor(user)) {
+    return { active: true };
+  }
+  if (user.isSuspended) {
+    return { active: false, status: 403, error: 'Visitor account is suspended.' };
+  }
+  if (isVisitorExpired(user)) {
+    return { active: false, status: 403, error: 'Visitor account has expired.' };
+  }
+  if (
+    decodedToken &&
+    typeof decodedToken.tokenVersion === 'number' &&
+    typeof user.tokenVersion === 'number' &&
+    decodedToken.tokenVersion !== user.tokenVersion
+  ) {
+    return { active: false, status: 401, error: 'Session has been revoked. Please log in again.' };
+  }
+  return { active: true };
+}
+
+export function buildNamespaceQuery(user, { includeConcealed = false } = {}) {
+  const query = isSpecialVisitor(user)
+    ? { namespace: 'demo', ownerVisitorId: user._id || user.id }
+    : { $or: [{ namespace: 'operational' }, { namespace: { $exists: false } }] };
+
+  if (!includeConcealed) {
+    query.isConcealed = { $ne: true };
+  }
+  return query;
+}
+
+export function isRecordVisibleToUser(user, record, { allowConcealed = false } = {}) {
+  if (!record) return false;
+  if (!allowConcealed && record.isConcealed === true) return false;
+
+  const recordNamespace = record.namespace || 'operational';
+  if (isSpecialVisitor(user)) {
+    if (recordNamespace !== 'demo') return false;
+    const ownerId = record.ownerVisitorId?.toString?.() || (record.ownerVisitorId ? String(record.ownerVisitorId) : '');
+    const userId = user._id?.toString?.() || String(user.id || '');
+    return Boolean(ownerId && userId && ownerId === userId);
+  }
+
+  return recordNamespace === 'operational';
+}
+
+export function isOversightUser(user) {
+  if (!user || isSpecialVisitor(user)) return false;
   return (
     user.position === 'CBI' ||
     user.position === 'Judge' ||
@@ -69,9 +129,15 @@ export function requireRole(...roles) {
       if (!req.user?.id) {
         return res.status(401).json({ error: 'Authentication required' });
       }
-      const user = await User.findById(req.user.id).select('name position role');
-      if (!user) {
-        return res.status(401).json({ error: 'User not found' });
+      const user = await User.findById(req.user.id).select(
+        'name position role subRole accountGroup isSuspended expiresAt tokenVersion'
+      );
+      const status = checkVisitorAccountStatus(user, req.user);
+      if (!status.active) {
+        return res.status(status.status).json({ error: status.error });
+      }
+      if (isSpecialVisitor(user)) {
+        return res.status(403).json({ error: 'Special visitor accounts are not authorized for this administrative action' });
       }
       if (!roles.includes(user.position) && !roles.includes(user.role)) {
         return res.status(403).json({ error: 'Not authorized for this action' });
@@ -92,12 +158,9 @@ export async function checkCaseAllotment(req, res, next) {
     }
 
     const user = await User.findById(req.user.id);
-    if (!user) {
-      return res.status(401).json({ error: 'User not found' });
-    }
-
-    if (isOversightUser(user)) {
-      return next(); // CBI and Judge can access any case
+    const status = checkVisitorAccountStatus(user, req.user);
+    if (!status.active) {
+      return res.status(status.status).json({ error: status.error });
     }
 
     let caseDoc;
@@ -107,8 +170,12 @@ export async function checkCaseAllotment(req, res, next) {
       caseDoc = await Case.findOne({ caseId: caseId });
     }
 
-    if (!caseDoc) {
+    if (!caseDoc || !isRecordVisibleToUser(user, caseDoc)) {
       return res.status(404).json({ error: 'Case not found in database' });
+    }
+
+    if (isOversightUser(user)) {
+      return next(); // Operational CBI and Judge can access any operational non-concealed case
     }
 
     if (caseDoc.status === 'Closed' && !isOversightUser(user)) {

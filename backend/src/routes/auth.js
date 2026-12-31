@@ -4,7 +4,8 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Case from '../models/Case.js';
-import { verifyToken, verifyAdmin, requireRole } from '../middleware/auth.js';
+import { verifyToken, verifyAdmin, requireRole, isSpecialVisitor, checkVisitorAccountStatus } from '../middleware/auth.js';
+import { resolveVisitorQuotas } from '../services/visitorQuota.js';
 import { loginLimiter, adminProvisionLimiter } from '../middleware/rateLimiters.js';
 import { checkCredential, PASSWORD_REGEX } from '../utils/credentials.js';
 import { sendServerError } from '../utils/errors.js';
@@ -112,11 +113,33 @@ router.post('/login', loginLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = jwt.sign(
-      { id: user._id, position: user.position, role: user.role, name: user.name },
-      process.env.JWT_SECRET,
-      { expiresIn: '8h' }
-    );
+    const visitorStatus = checkVisitorAccountStatus(user);
+    if (!visitorStatus.active) {
+      return res.status(visitorStatus.status).json({ error: visitorStatus.error });
+    }
+
+    const isVisitor = isSpecialVisitor(user);
+    const quotas = isVisitor ? resolveVisitorQuotas(user) : null;
+    const expiresIn = isVisitor ? `${quotas.sessionDurationMinutes}m` : '8h';
+
+    const tokenPayload = {
+      id: user._id,
+      position: user.position,
+      role: user.role,
+      name: user.name,
+      ...(isVisitor
+        ? {
+            subRole: 'SPECIAL_VISITOR',
+            accountGroup: 'visitor',
+            tokenVersion: user.tokenVersion || 0,
+          }
+        : {
+            subRole: null,
+            accountGroup: 'operational',
+          }),
+    };
+
+    const token = jwt.sign(tokenPayload, process.env.JWT_SECRET, { expiresIn });
 
     return res.json({
       message: 'Login successful',
@@ -127,6 +150,9 @@ router.post('/login', loginLimiter, async (req, res) => {
         email: user.email,
         position: user.position,
         role: user.role,
+        subRole: isVisitor ? 'SPECIAL_VISITOR' : null,
+        accountGroup: isVisitor ? 'visitor' : 'operational',
+        ...(isVisitor ? { expiresAt: user.expiresAt || null, visitorQuotas: quotas } : {}),
         caseLimit: user.caseLimit ?? null,
       },
     });
@@ -138,7 +164,10 @@ router.post('/login', loginLimiter, async (req, res) => {
 // GET /api/auth/users - Restricted to Judge and CBI oversight roles
 router.get('/users', verifyToken, requireRole('Judge', 'CBI', 'CBI Officer'), async (req, res) => {
   try {
-    const users = await User.find({}, 'name position role caseLimit').lean();
+    const users = await User.find(
+      { subRole: { $ne: 'SPECIAL_VISITOR' } },
+      'name position role caseLimit'
+    ).lean();
 
     const usersWithCounts = await Promise.all(
       users.map(async (u) => {
@@ -171,8 +200,8 @@ router.put('/users/:id/case-limit', verifyToken, requireRole('Judge', 'CBI', 'CB
         ? null
         : Math.floor(numericLimit);
 
-    const updatedUser = await User.findByIdAndUpdate(
-      req.params.id,
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: req.params.id, subRole: { $ne: 'SPECIAL_VISITOR' } },
       { $set: { caseLimit: parsedLimit } },
       { new: true, select: 'name position role caseLimit' }
     );

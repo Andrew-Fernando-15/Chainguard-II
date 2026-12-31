@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyNoDeletePolicy } from './immutability.js';
 
 const evidenceSchema = new mongoose.Schema(
   {
@@ -29,12 +30,40 @@ const evidenceSchema = new mongoose.Schema(
     blockchainContractAddress: { type: String, default: null },
     status: {
       type: String,
-      enum: ['pending', 'verified', 'flagged'],
+      enum: ['pending', 'verified', 'flagged', 'REVOKED', 'SUPERSEDED'],
       default: 'pending',
     },
+    replacesEvidenceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Evidence',
+      default: null,
+    },
+    correctionReason: { type: String, default: null },
+    namespace: {
+      type: String,
+      enum: ['operational', 'demo'],
+      default: 'operational',
+      index: true,
+    },
+    ownerVisitorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+    isConcealed: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    concealedAt: { type: Date, default: null },
+    concealedBy: { type: String, default: null },
+    concealedReason: { type: String, default: null },
     blockchainTxId: { type: String, default: null }, // filled in once Step 5 (blockchain) is wired up
   },
   { timestamps: true }
 );
+
+applyNoDeletePolicy(evidenceSchema, 'Evidence');
 
 export default mongoose.model('Evidence', evidenceSchema);

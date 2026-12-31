@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import multer from 'multer';
 import fs from 'fs';
 import authRoutes from './routes/auth.js';
+import adminRoutes from './routes/admin.js';
 import { createEvidenceRouter } from './routes/evidence.js';
 import caseRoutes from './routes/case.js';
 import aiRoutes from './routes/ai.js';
@@ -74,6 +75,7 @@ export function createApp({ evidenceDeps } = {}) {
 
   app.use('/api', apiLimiter);
   app.use('/api/auth', authRoutes);
+  app.use('/api/admin', adminRoutes);
   app.use('/api/evidence', evidenceDeps ? createEvidenceRouter(evidenceDeps) : createEvidenceRouter());
   app.use('/api/cases', caseRoutes);
   app.use('/api/ai', aiRoutes);
