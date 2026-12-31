@@ -7,6 +7,7 @@ import { validateEncryptionKey } from './utils/crypto.js';
 import { validateJwtSecret, validateAdminSecretIfConfigured } from './utils/secrets.js';
 import { validateStorageConfig } from './services/storage.js';
 import { initHistoricalSnapshot } from './services/historicalChain.js';
+import { validateBlockchainConfig } from './services/blockchain.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -28,6 +29,15 @@ export async function start() {
     getAllowedOriginRegex();
     const mongoUri = resolveMongoUri();
     initHistoricalSnapshot();
+
+    const blockchainStatus = await validateBlockchainConfig();
+    if (blockchainStatus.enabled) {
+      console.log(
+        `✅ Blockchain preflight passed (chainId: ${blockchainStatus.chainId}, contract: ${blockchainStatus.contractAddress})`
+      );
+    } else {
+      console.log('ℹ️  Blockchain live integration disabled (no blockchain env vars configured).');
+    }
 
     await mongoose.connect(mongoUri, {
       maxPoolSize: 10,

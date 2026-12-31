@@ -15,6 +15,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fallbackContractPath = path.join(__dirname, '..', 'data', 'evidence-contract.json');
 const rootContractPath = path.join(__dirname, '..', '..', 'deployed-contract.json');
+export const SEPOLIA_CHAIN_ID = 11155111;
 
 let contractAbi = null;
 let contractAddress = null;
@@ -22,14 +23,49 @@ let provider = null;
 let readContract = null;
 let writeContract = null;
 
-function resolveContractPath() {
-  if (process.env.DEPLOYED_CONTRACT_PATH) {
-    const configured = path.resolve(process.env.DEPLOYED_CONTRACT_PATH);
-    if (fs.existsSync(configured)) return configured;
+function resolveContractPath(env = process.env) {
+  const configuredRaw = (env.DEPLOYED_CONTRACT_PATH || '').trim();
+  if (configuredRaw) {
+    const configured = path.resolve(configuredRaw);
+    if (!fs.existsSync(configured)) {
+      throw new Error(`DEPLOYED_CONTRACT_PATH file not found: ${configuredRaw}`);
+    }
+    return configured;
   }
   if (fs.existsSync(rootContractPath)) return rootContractPath;
   if (fs.existsSync(fallbackContractPath)) return fallbackContractPath;
   return null;
+}
+
+function parseDeploymentArtifact(deploymentPath, { strict = false } = {}) {
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(deploymentPath, 'utf8'));
+  } catch {
+    throw new Error(`Invalid JSON in deployment artifact: ${path.basename(deploymentPath)}`);
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Deployment artifact must be a JSON object: ${path.basename(deploymentPath)}`);
+  }
+
+  const { address, abi, chainId } = parsed;
+  if (strict) {
+    if (typeof address !== 'string' || !ethers.isAddress(address)) {
+      throw new Error(`Deployment artifact has an invalid contract address: ${path.basename(deploymentPath)}`);
+    }
+    if (address.toLowerCase() === HISTORICAL_CONTRACT_ADDRESS.toLowerCase()) {
+      throw new Error('Explicit deployment artifact cannot target the archived historical Ganache contract address.');
+    }
+    if (!Array.isArray(abi) || abi.length === 0) {
+      throw new Error(`Deployment artifact must include a non-empty ABI array: ${path.basename(deploymentPath)}`);
+    }
+    if (chainId !== undefined && Number(chainId) !== SEPOLIA_CHAIN_ID) {
+      throw new Error(`Deployment artifact chainId must be ${SEPOLIA_CHAIN_ID}, got ${chainId}.`);
+    }
+  }
+
+  return { address, abi, chainId };
 }
 
 function getRpcUrl() {
@@ -42,16 +78,104 @@ function getRpcUrl() {
   return 'http://localhost:8545';
 }
 
-function loadContractArtifact() {
+function loadContractArtifact(env = process.env) {
   if (contractAbi && contractAddress) {
     return { address: contractAddress, abi: contractAbi };
   }
-  const deploymentPath = resolveContractPath();
+  const deploymentPath = resolveContractPath(env);
   if (!deploymentPath) {
     return null;
   }
-  ({ address: contractAddress, abi: contractAbi } = JSON.parse(fs.readFileSync(deploymentPath, 'utf8')));
+  const parsed = parseDeploymentArtifact(deploymentPath, { strict: false });
+  if (typeof parsed.address !== 'string' || !ethers.isAddress(parsed.address)) {
+    throw new Error(`Deployment artifact has an invalid contract address: ${path.basename(deploymentPath)}`);
+  }
+  if (!Array.isArray(parsed.abi) || parsed.abi.length === 0) {
+    throw new Error(`Deployment artifact must include a non-empty ABI array: ${path.basename(deploymentPath)}`);
+  }
+  contractAddress = parsed.address;
+  contractAbi = parsed.abi;
   return { address: contractAddress, abi: contractAbi };
+}
+
+/**
+ * Validates optional live blockchain configuration at startup.
+ * - If all three blockchain variables are absent, returns { enabled: false }.
+ * - If any variable is supplied, all three are required and verified against Sepolia (chainId 11155111).
+ */
+export async function validateBlockchainConfig({
+  env = process.env,
+  providerFactory = (url) => new ethers.JsonRpcProvider(url),
+  walletFactory = (privateKey, rpcProvider) => new ethers.Wallet(privateKey, rpcProvider),
+  contractFactory = (address, abi, rpcProvider) => new ethers.Contract(address, abi, rpcProvider),
+} = {}) {
+  const rpcUrl = (env.BLOCKCHAIN_RPC || '').trim();
+  const privateKey = (env.BLOCKCHAIN_SIGNER_PRIVATE_KEY || '').trim();
+  const deployedPath = (env.DEPLOYED_CONTRACT_PATH || '').trim();
+
+  const anySet = Boolean(rpcUrl || privateKey || deployedPath);
+  if (!anySet) {
+    return { enabled: false };
+  }
+
+  const missing = [];
+  if (!rpcUrl) missing.push('BLOCKCHAIN_RPC');
+  if (!privateKey) missing.push('BLOCKCHAIN_SIGNER_PRIVATE_KEY');
+  if (!deployedPath) missing.push('DEPLOYED_CONTRACT_PATH');
+  if (missing.length > 0) {
+    throw new Error(
+      `Incomplete blockchain configuration. Missing required environment variable(s): ${missing.join(', ')}.`
+    );
+  }
+
+  const resolvedPath = resolveContractPath(env);
+  const artifact = parseDeploymentArtifact(resolvedPath, { strict: true });
+
+  const rpcProvider = providerFactory(rpcUrl);
+  const network = await rpcProvider.getNetwork();
+  const actualChainId = Number(network.chainId);
+  if (actualChainId !== SEPOLIA_CHAIN_ID) {
+    throw new Error(
+      `Blockchain RPC chainId mismatch: expected Sepolia (${SEPOLIA_CHAIN_ID}), got ${actualChainId}.`
+    );
+  }
+
+  const bytecode = await rpcProvider.getCode(artifact.address);
+  if (typeof bytecode !== 'string' || bytecode === '0x' || bytecode === '0x0') {
+    throw new Error(
+      `No contract bytecode found at configured address ${artifact.address} on Sepolia.`
+    );
+  }
+
+  let signer;
+  try {
+    signer = walletFactory(privateKey, rpcProvider);
+  } catch {
+    throw new Error('BLOCKCHAIN_SIGNER_PRIVATE_KEY is invalid.');
+  }
+  const signerAddress = await signer.getAddress();
+
+  const contract = contractFactory(artifact.address, artifact.abi, rpcProvider);
+  if (typeof contract.owner !== 'function') {
+    throw new Error('Configured contract ABI does not expose owner() for signer verification.');
+  }
+  const ownerAddress = await contract.owner();
+  if (
+    typeof ownerAddress !== 'string' ||
+    !ethers.isAddress(ownerAddress) ||
+    ownerAddress.toLowerCase() !== signerAddress.toLowerCase()
+  ) {
+    throw new Error(
+      `Configured signer (${signerAddress}) does not match contract owner (${ownerAddress}).`
+    );
+  }
+
+  return {
+    enabled: true,
+    chainId: actualChainId,
+    contractAddress: artifact.address,
+    signerAddress,
+  };
 }
 
 function getProvider() {

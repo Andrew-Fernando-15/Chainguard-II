@@ -27,12 +27,25 @@ contract EvidenceContract {
     mapping(uint256 => CustodyEvent[]) private custodyLog;
 
     uint256 public evidenceCount;
+    address public owner;
 
     event EvidenceAdded(uint256 indexed evidenceId, string caseId, string fileHash, address indexed uploadedBy);
     event CustodyLogged(uint256 indexed evidenceId, string action, address indexed actor);
 
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Caller is not the owner");
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+        // Reserve IDs 1-74 so newly deployed live contracts start at 75
+        // and never collide with historical snapshot IDs (44-55, 64-74).
+        evidenceCount = 74;
+    }
+
     /// @notice Add a new piece of evidence to the chain. Returns the new evidenceId.
-    function addEvidence(string memory caseId, string memory fileHash) external returns (uint256) {
+    function addEvidence(string memory caseId, string memory fileHash) external onlyOwner returns (uint256) {
         evidenceCount++;
         uint256 evidenceId = evidenceCount;
 
@@ -72,7 +85,7 @@ contract EvidenceContract {
     }
 
     /// @notice Append a chain-of-custody event (e.g. someone viewed or transferred the evidence).
-    function logCustodyEvent(uint256 evidenceId, string memory action) external {
+    function logCustodyEvent(uint256 evidenceId, string memory action) external onlyOwner {
         require(evidenceRecords[evidenceId].exists, "Evidence does not exist");
         custodyLog[evidenceId].push(CustodyEvent({
             action: action,
