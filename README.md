@@ -16,14 +16,35 @@ ChainGuard-II extends the original **ChainGuard** project with private cloud evi
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.20-363636?logo=solidity&logoColor=white)
 ![Hardhat](https://img.shields.io/badge/Hardhat-2-FFF100?logo=ethereum&logoColor=black)
 
+## Demo Login Credentials
+
+These are shared **Special Visitor** demonstration accounts for evaluators to explore the Chainguard-II prototype across each primary role. Access is restricted strictly to isolated demo/staging functionality and synthetic demonstration data.
+
+| Primary Role | Sub-role | Username | Password |
+| :--- | :--- | :--- | :--- |
+| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` | `Police-Demo-26!` |
+| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` | `Forensic-Demo-26!` |
+| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` | `CBI-Demo-26!` |
+| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` | `Judge-Demo-26!` |
+
+### How These Accounts Work
+
+- The **primary role** (`Police`, `Forensic`, `CBI`, or `Judge`) determines the corresponding dashboard and permitted workflow.
+- `SPECIAL_VISITOR` is an additional restrictive **sub-role**, not a replacement for the primary role.
+- Access is restricted to **synthetic demonstration data** isolated from operational records and other visitor accounts.
+- Server-enforced quotas and 60-minute session restrictions apply.
+- Visitors cannot access operational records, escalate privileges, manage users, delete records, conceal/restore records, or bypass evidence-integrity controls.
+
+> **Security Notice:** These are staging/demonstration credentials only and may be rotated, expired, or suspended at any time. Operational `Police`, `Forensic`, `CBI`, and `Judge` credentials and all infrastructure secrets remain private and are never published in this repository.
+
 ## Contents
 
+- [Demo Login Credentials](#demo-login-credentials)
 - [Why ChainGuard](#why-chainguard)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
-- [Demo Login Credentials](#demo-login-credentials)
 - [Documentation](#documentation)
 - [Team](#team)
 
@@ -161,28 +182,6 @@ See [backend/.env.example](backend/.env.example) and [chainguard/.env.example](c
 | Variable | Required | Scope / Sensitivity | Purpose |
 | :--- | :--- | :--- | :--- |
 | `VITE_API_URL` | Yes (prod) | Frontend public | Backend API base URL (e.g., `https://<render-service>.onrender.com/api`; defaults to `http://localhost:5000/api` locally). Never place server secrets in `VITE_*` variables. |
-
-## Demo Login Credentials
-
-These are shared **Special Visitor** demonstration accounts for evaluators to explore the Chainguard-II prototype across each primary role. Access is restricted strictly to isolated demo/staging functionality and synthetic demonstration data.
-
-| Primary Role | Sub-role | Username | Password |
-| :--- | :--- | :--- | :--- |
-| Police | `SPECIAL_VISITOR` | `arjun.menon@chainguard.com` | `Police-Demo-26!` |
-| Forensic | `SPECIAL_VISITOR` | `kavya.rao@chainguard.com` | `Forensic-Demo-26!` |
-| CBI | `SPECIAL_VISITOR` | `rohan.kulkarni@chainguard.com` | `CBI-Demo-26!` |
-| Judge | `SPECIAL_VISITOR` | `meera.iyer@chainguard.com` | `Judge-Demo-26!` |
-
-### How These Accounts Work
-
-- The **primary role** (`Police`, `Forensic`, `CBI`, or `Judge`) determines the corresponding dashboard and permitted workflow.
-- `SPECIAL_VISITOR` is an additional restrictive **sub-role**, not a replacement for the primary role.
-- Access is restricted to **synthetic demonstration data** isolated from operational records and other visitor accounts.
-- Server-enforced quotas and 60-minute session restrictions apply.
-- Visitors cannot access operational records, escalate privileges, manage users, delete records, conceal/restore records, or bypass evidence-integrity controls.
-
-> **Security Notice:** These are staging/demonstration credentials only and may be rotated, expired, or suspended at any time. Operational `Police`, `Forensic`, `CBI`, and `Judge` credentials and all infrastructure secrets remain private and are never published in this repository.
-
 ## Documentation
 
 - [Architecture Overview](docs/ARCHITECTURE.md)
